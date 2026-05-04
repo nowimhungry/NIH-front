@@ -1,0 +1,102 @@
+.community { padding-top: 14px; }
+.community-hero {
+  padding: 22px;
+  border-radius: 22px;
+  background: var(--brand);
+  color: #fff;
+  margin-bottom: 16px;
+}
+.community-hero h1 {
+  color: #fff;
+  margin: 0 0 18px;
+  font-size: 23px;
+}
+.community-hero button {
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--brand);
+  padding: 10px 14px;
+  font-weight: 900;
+}
+.tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+  overflow-x: auto;
+}
+.tabs button {
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-2);
+  padding: 9px 13px;
+  white-space: nowrap;
+  font-weight: 800;
+}
+.tabs button[data-on] {
+  background: var(--text);
+  color: #fff;
+}
+.post {
+  margin-bottom: 10px;
+}
+.post-clickable {
+  cursor: pointer;
+  transition: transform .08s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.post-clickable:active {
+  transform: scale(.985);
+}
+.post-clickable:hover {
+  border-color: var(--border-strong);
+  box-shadow: 0 6px 18px rgba(22,46,147,.06);
+}
+.post span {
+  display: inline-flex;
+  margin-bottom: 8px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--brand-50);
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 900;
+}
+.post span[data-category="공지"] {
+  background: var(--brand);
+  color: #fff;
+}
+.post h2 { margin: 0 0 8px; font-size: 16px; }
+.post p { margin: 0 0 12px; color: var(--text-2); line-height: 1.5; }
+.post small { color: var(--text-3); font-weight: 800; }
+
+.write-gate-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(14,17,22,.45);
+  display: flex;
+  align-items: flex-end;
+  z-index: 30;
+}
+.write-gate {
+  width: 100%;
+  padding: 24px 20px 32px;
+  background: #fff;
+  border-radius: 22px 22px 0 0;
+}
+.write-gate-title {
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 900;
+}
+.write-gate-desc {
+  margin: 0 0 20px;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.write-gate-btns {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 10px;
+}

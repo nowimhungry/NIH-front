@@ -1,0 +1,75 @@
+.post-detail {
+  padding-top: 14px;
+}
+.post-detail-card {
+  padding: 20px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid var(--border);
+}
+.post-detail-card > span {
+  display: inline-flex;
+  margin-bottom: 12px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--brand-50);
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 900;
+}
+.post-detail-card > span[data-category="공지"] {
+  background: var(--brand);
+  color: #fff;
+}
+.post-detail-card h1 {
+  margin: 0 0 8px;
+  font-size: 23px;
+  line-height: 1.32;
+  letter-spacing: 0;
+}
+.post-meta {
+  margin: 0 0 20px;
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 800;
+}
+.post-body {
+  color: var(--text-2);
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+.comment-section {
+  margin-top: 16px;
+}
+.comment-section h2 {
+  margin: 0 0 10px;
+  font-size: 17px;
+}
+.comment {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+.comment b {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+.comment p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.comment-input {
+  display: grid;
+  grid-template-columns: 1fr 64px;
+  gap: 8px;
+  margin-top: 14px;
+}
+.comment-input button {
+  border: 0;
+  border-radius: 12px;
+  background: var(--brand);
+  color: #fff;
+  font-weight: 900;
+}

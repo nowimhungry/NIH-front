@@ -7,8 +7,8 @@ const mockDelay = (value) => new Promise((resolve) => {
 const mock = {
   event: {
     id: 1,
-    title: '전북대학교 가을축제 2026',
-    period: '5월 15일 - 17일',
+    title: '전북대학교 대동제 2026',
+    period: '5월 6일 - 8일',
     waitingCount: 24,
   },
   posts: [
@@ -131,8 +131,28 @@ export const api = {
     });
   },
 
-  async getProfile() {
-    if (!API_BASE_URL) return mockDelay(mock.profile);
-    return request('/api/me');
+  async getComments(postId) {
+    if (!API_BASE_URL) {
+      return mockDelay([
+        { id: 1, name: '익명', body: '저도 관심 있어요. 시간대 맞으면 같이 가고 싶습니다.', createdAt: '5분 전' },
+        { id: 2, name: 'with Festival', body: '매칭 신청 정보와 커뮤니티 모집 글은 별도로 운영됩니다.', createdAt: '3분 전' },
+      ]);
+    }
+    return request(`/api/community/posts/${postId}/comments`);
+  },
+
+  async createComment(postId, payload) {
+    if (!API_BASE_URL) {
+      return mockDelay({
+        id: Date.now(),
+        name: '익명',
+        body: payload.body,
+        createdAt: '방금 전',
+      });
+    }
+    return request(`/api/community/posts/${postId}/comments`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   },
 };

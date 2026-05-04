@@ -1,0 +1,63 @@
+.complete {
+  text-align: center;
+  display: grid;
+  align-content: center;
+}
+.check-circle {
+  width: 82px;
+  height: 82px;
+  margin: 10px auto 22px;
+  border-radius: 28px;
+  background: #e7eafa;
+  color: #162e93;
+  display: grid;
+  place-items: center;
+  font-size: 42px;
+  font-weight: 900;
+}
+.ticket-card,
+.schedule-card {
+  margin-top: 18px;
+  text-align: left;
+}
+.ticket-card span { color: var(--text-3); font-size: 12px; font-weight: 800; }
+.ticket-id-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 5px;
+}
+.ticket-id-row strong { color: var(--brand); font-size: 24px; }
+.copy-btn {
+  flex-shrink: 0;
+  border: 1.5px solid var(--brand);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 900;
+  padding: 4px 10px;
+  transition: background 0.15s, color 0.15s;
+}
+.copy-btn--done {
+  background: var(--brand);
+  color: #fff;
+}
+.ticket-notice {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #e7eafa;
+  border: 1px solid #909bc8;
+  text-align: center;
+}
+.ticket-notice p {
+  margin: 0;  
+  font-size: 11px;
+  font-weight: 700;
+  color: #162e93;
+  line-height: 1.55;
+}
+.ticket-notice p + p { margin-top: 6px; }
+.schedule-card b { display: block; margin-bottom: 10px; }
+.schedule-card p { margin: 8px 0 0; }

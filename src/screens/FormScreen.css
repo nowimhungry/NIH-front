@@ -1,0 +1,129 @@
+.wf-stepper {
+  flex-shrink: 0;
+  display: flex;
+  gap: 6px;
+  padding: 12px 20px 8px;
+}
+.wf-stepper__dot {
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border);
+}
+.wf-stepper__dot[data-active="true"],
+.wf-stepper__dot[data-complete="true"] {
+  background: var(--brand);
+}
+.wf-stepper__dot[data-complete="true"] { opacity: .35; }
+.form { padding-top: 10px; }
+.step-label {
+  margin: 0 0 18px;
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 900;
+}
+.field {
+  display: block;
+  margin-bottom: 18px;
+}
+.field > span {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 800;
+}
+.wf-input {
+  width: 100%;
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 16px;
+  outline: none;
+  font-size: 16px;
+}
+.wf-input:focus {
+  background: #fff;
+  border-color: var(--brand);
+}
+textarea.wf-input { min-height: 170px; resize: none; }
+.chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip-group button,
+.time-chip {
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-2);
+  padding: 10px 14px;
+  font-weight: 800;
+}
+.chip-group button[data-on="true"],
+.time-chip[data-on="true"] {
+  border-color: var(--brand);
+  background: var(--brand-50);
+  color: var(--brand);
+}
+.time-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.time-chip {
+  border-radius: 14px;
+  display: grid;
+  text-align: left;
+  gap: 4px;
+}
+.time-chip span {
+  color: var(--text-3);
+  font-size: 12px;
+}
+.gender-mix-panel {
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+}
+.college-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  cursor: pointer;
+}
+.college-toggle svg {
+  flex-shrink: 0;
+  transition: transform 0.2s;
+  color: var(--text-3);
+}
+.college-toggle--open svg {
+  transform: rotate(180deg);
+}
+.college-placeholder {
+  color: var(--text-3);
+}
+.college-panel {
+  margin-top: 8px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+}
+.agree {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 15px;
+  border-radius: 14px;
+  background: var(--surface);
+  font-size: 14px;
+  font-weight: 800;
+}
+.agree input { width: 18px; height: 18px; }
+.privacy { margin-top: 8px; font-size: 12px; }

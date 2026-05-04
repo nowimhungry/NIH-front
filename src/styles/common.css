@@ -1,0 +1,227 @@
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css');
+
+:root {
+  --brand: #162e93;
+  --brand-700: #0f2271;
+  --brand-50: #f2f5fc;
+  --bg: #ffffff;
+  --surface: #f7f8fb;
+  --surface-2: #f1f3f8;
+  --border: #eaecef;
+  --border-strong: #d9dce3;
+  --text: #0e1116;
+  --text-2: #4b5160;
+  --text-3: #8990a0;
+  --success: #1f9d55;
+  --danger: #c0392b;
+  font-family: Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-width: 320px; min-height: 100vh; background: #eef0f4; color: var(--text); }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .55; }
+
+.wf-web {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #eef0f4;
+}
+
+.wf-phone {
+  width: min(400px, calc(100vw - 32px));
+  height: min(840px, calc(100vh - 48px));
+  min-height: 720px;
+  border: 8px solid #a9afad;
+  border-radius: 24px;
+  background: #fff;
+  overflow: hidden;
+  box-shadow: 0 24px 70px rgba(16, 20, 32, .18);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.wf-screen {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+}
+
+.api-ribbon {
+  position: absolute;
+  top: 56px;
+  right: 16px;
+  z-index: 4;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: #fff8e6;
+  color: #8b6100;
+  border: 1px solid #f0dda4;
+  font-size: 10px;
+  font-weight: 900;
+}
+.wf-error {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 58px;
+  z-index: 5;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fff0ef;
+  color: var(--danger);
+  border: 1px solid #f1c7c2;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.wf-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 20px;
+  scrollbar-width: none;
+}
+.wf-scroll::-webkit-scrollbar { display: none; }
+
+.wf-topbar {
+  height: 52px;
+  display: flex;
+  align-items: center;
+  padding: 0 16px 0 14px;
+  flex-shrink: 0;
+  background: #fff;
+}
+.wf-topbar__title {
+  flex: 1;
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: 0;
+}
+.brand-mini span {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: var(--brand);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 900;
+  margin-right: 8px;
+}
+.wf-iconbtn,
+.icon-only {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  font-weight: 700;
+}
+.top-right {
+  width: 42px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.wf-cta {
+  flex-shrink: 0;
+  padding: 12px 20px;
+  background: linear-gradient(to top, #fff 72%, rgba(255,255,255,0));
+}
+.wf-cta.two {
+  display: grid;
+  grid-template-columns: .8fr 1.2fr;
+  gap: 10px;
+}
+.wf-btn {
+  width: 100%;
+  border: 0;
+  border-radius: 12px;
+  padding: 16px 20px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 900;
+}
+.wf-btn--ghost {
+  background: var(--surface);
+  color: var(--text);
+}
+.link-btn {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 800;
+}
+.wf-bottomnav {
+  height: 64px;
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-top: 1px solid var(--border);
+  background: #fff;
+}
+.wf-bottomnav__item {
+  border: 0;
+  background: transparent;
+  color: var(--text-3);
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 800;
+}
+.wf-bottomnav__item b { font-size: 20px; line-height: 1; }
+.wf-bottomnav__item[data-on="true"] { color: var(--brand); }
+
+
+.wf-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 90px;
+  transform: translateX(-50%);
+  z-index: 20;
+  background: rgba(14,17,22,.92);
+  color: #fff;
+  padding: 12px 18px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .wf-web {
+    display: block;
+    padding: 0;
+    background: #fff;
+  }
+  .wf-phone {
+    width: 100vw;
+    height: 100vh;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+

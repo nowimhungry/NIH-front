@@ -1,0 +1,49 @@
+.status-hero {
+  text-align: center;
+  padding: 30px 20px;
+  border-radius: 20px;
+  background: var(--brand-50);
+}
+.pulse-dot {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--brand);
+  display: block;
+  margin: 0 auto 18px;
+  box-shadow: 0 0 0 14px rgba(22,46,147,.1);
+  animation: pulse 1.5s infinite;
+}
+@keyframes pulse { 50% { transform: scale(.92); opacity: .75; } }
+.status-hero h1 { margin: 0 0 8px; }
+.status-hero p { margin: 0; color: var(--text-2); }
+.status-list {
+  margin: 20px 0;
+  display: grid;
+  gap: 9px;
+}
+.status-list div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-3);
+  font-weight: 900;
+}
+.status-list span {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+}
+.status-list div[data-done="true"] { color: var(--text); }
+.status-list div[data-done="true"] span {
+  background: var(--brand);
+  color: #fff;
+}
+.summary-card h2 { margin: 0 0 10px; font-size: 17px; }
+.summary-card p { margin: 6px 0; color: var(--text-2); }
+.empty-card { margin-top: 24px; }
+.empty-card .wf-btn { margin-top: 16px; }

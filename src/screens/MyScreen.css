@@ -1,0 +1,119 @@
+.my { text-align: center; }
+
+/* 게이트 뷰 */
+.my-gate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 32px 0 0;
+  gap: 12px;
+}
+.my-gate-icon {
+  width: 72px;
+  height: 72px;
+  border-radius: 22px;
+  background: var(--brand-50);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  font-weight: 900;
+  margin-bottom: 8px;
+}
+.my-gate h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.my-gate p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.my-gate .wf-input {
+  margin-top: 8px;
+  text-align: center;
+  letter-spacing: 1px;
+}
+.my-gate .wf-btn {
+  margin-top: 4px;
+}
+.my-gate-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 800;
+}
+.my-gate-hint {
+  margin: 4px 0 0;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+/* 인증 후 뷰 */
+.my-id-card {
+  margin: 22px 0 20px;
+  padding: 20px;
+  border-radius: 18px;
+  background: var(--brand);
+  color: #fff;
+  text-align: left;
+}
+.my-id-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+  opacity: .75;
+  margin-bottom: 6px;
+}
+.my-id-value {
+  display: block;
+  font-size: 26px;
+  letter-spacing: 1px;
+}
+.my-id-status {
+  margin-top: 10px;
+  font-size: 13px;
+  opacity: .85;
+}
+.my-id-status b { font-weight: 900; }
+
+.my-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin: 0 0 24px;
+  text-align: center;
+}
+.my-stats div {
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--surface);
+}
+.my-stats b {
+  display: block;
+  color: var(--brand);
+  font-size: 24px;
+}
+.my-stats span {
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.menu-row {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  padding: 17px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 900;
+  color: var(--text);
+  text-align: left;
+}
+.menu-row span { color: var(--text-3); font-size: 22px; }
+.menu-row--danger { color: var(--danger); margin-top: 16px; }
+.menu-row--danger span { color: var(--danger); opacity: .5; }

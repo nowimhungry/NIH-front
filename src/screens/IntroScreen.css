@@ -1,0 +1,52 @@
+.intro h1,
+.complete h1,
+.status h1,
+.community-hero h1,
+.my h1 {
+  font-size: 26px;
+  line-height: 1.25;
+  letter-spacing: 0;
+  margin: 12px 0 20px;
+}
+.guide-item {
+  display: grid;
+  grid-template-columns: 42px 1fr;
+  gap: 12px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--border);
+}
+.guide-item span {
+  height: 42px;
+  border-radius: 14px;
+  background: var(--brand-50);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+}
+.guide-item h2 { margin: 0 0 6px; font-size: 17px; }
+.guide-item p,
+.faq-card p,
+.privacy,
+.complete p,
+.empty-card p,
+.community-hero p,
+.my p {
+  margin: 0;
+  color: var(--text-2);
+  line-height: 1.55;
+  font-size: 14px;
+}
+.faq-card,
+.ticket-card,
+.schedule-card,
+.summary-card,
+.empty-card,
+.post {
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: #fff;
+}
+.faq-card { margin-top: 22px; background: var(--surface); border: 0; }
+.faq-card b { display: block; margin-bottom: 8px; }
