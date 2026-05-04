@@ -3,14 +3,22 @@ import TopBar from '../components/TopBar';
 import BottomNav from '../components/BottomNav';
 import './CommunityScreen.css';
 
+const TABS = ['전체', '후기', '모집'];
+
 function CommunityScreen({ posts, go, openPost, myMatchId }) {
   const [showGate, setShowGate] = useState(false);
+  const [activeTab, setActiveTab] = useState('전체');
 
-  const sortedPosts = [...posts].sort((a, b) => {
-    if (a.category === '공지' && b.category !== '공지') return -1;
-    if (a.category !== '공지' && b.category === '공지') return 1;
-    return 0;
-  });
+  const sortedPosts = [...posts]
+    .sort((a, b) => {
+      if (a.category === '공지' && b.category !== '공지') return -1;
+      if (a.category !== '공지' && b.category === '공지') return 1;
+      return 0;
+    })
+    .filter((post) => {
+      if (activeTab === '전체') return true;
+      return post.category === activeTab;
+    });
 
   const handleWrite = () => {
     if (!myMatchId) { setShowGate(true); return; }
@@ -25,7 +33,11 @@ function CommunityScreen({ posts, go, openPost, myMatchId }) {
           <h1>같이 축제 즐긴 사람들과<br />후기·모임을 나눠보세요</h1>
           <button onClick={handleWrite}>글쓰기</button>
         </section>
-        <div className="tabs"><button data-on>전체</button><button>후기</button><button>같이 놀 사람</button></div>
+        <div className="tabs">
+          {TABS.map((tab) => (
+            <button key={tab} data-on={activeTab === tab} onClick={() => setActiveTab(tab)}>{tab}</button>
+          ))}
+        </div>
         {sortedPosts.map((post) => (
           <article className="post post-clickable" key={post.id} onClick={() => openPost(post)}>
             <span data-category={post.category}>{post.category}</span>

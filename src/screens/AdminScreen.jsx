@@ -174,7 +174,7 @@ function AdminScreen() {
         <div className="admin-phone admin-phone--login">
           <div className="admin-screen">
             <div className="admin-login-wrap">
-              <div className="admin-login-badge">with Festival Admin</div>
+              <div className="admin-login-badge">withfesti Admin</div>
               <h1>관리자 페이지</h1>
               <p className="admin-login-copy">
                 모바일 운영 화면에 들어가려면
@@ -206,9 +206,9 @@ function AdminScreen() {
       <div className="admin-phone">
         <div className="admin-screen">
           <header className="admin-topbar">
-            <div className="admin-brand-mark">w</div>
+            <div className="admin-brand-mark"><img src="/assets/withfesti-logo.png" alt="withfesti" /></div>
             <div className="admin-topbar-copy">
-              <p>with Festival</p>
+              <p>withfesti</p>
               <strong>운영자 모드</strong>
             </div>
             <button
@@ -489,9 +489,6 @@ function AdminScreen() {
           <div className="admin-bottom-bar">
             <button className="admin-secondary-btn" onClick={() => loadAdminData()}>
               새로고침
-            </button>
-            <button className="admin-primary-btn" onClick={() => copyText(window.location.href, '관리자 주소를 복사했습니다.')}>
-              주소 복사
             </button>
           </div>
         </div>

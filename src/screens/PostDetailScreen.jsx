@@ -1,14 +1,46 @@
+import { useEffect, useRef, useState } from 'react';
 import TopBar from '../components/TopBar';
 import Comment from '../components/Comment';
+import { api } from '../services/api';
 import './PostDetailScreen.css';
 
-function PostDetailScreen({ selectedPost, go }) {
+function PostDetailScreen({ selectedPost, myMatchId, go }) {
   const post = selectedPost || {
+    id: null,
     category: '커뮤니티',
     title: '게시글을 찾을 수 없습니다',
     body: '목록에서 다시 게시글을 선택해주세요.',
     createdAt: '-',
     comments: 0,
+  };
+
+  const [comments, setComments] = useState([]);
+  const [commentBody, setCommentBody] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    if (!post.id) return;
+    api.getComments(post.id).then(setComments).catch(() => {});
+  }, [post.id]);
+
+  const handleSubmit = async () => {
+    if (!commentBody.trim() || submitting) return;
+    setSubmitting(true);
+    try {
+      const created = await api.createComment(post.id, { body: commentBody.trim(), authorId: myMatchId || '' });
+      setComments((prev) => [...prev, created]);
+      setCommentBody('');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSubmit();
+    }
   };
 
   return (
@@ -24,11 +56,23 @@ function PostDetailScreen({ selectedPost, go }) {
 
         <section className="comment-section">
           <h2>댓글</h2>
-          <Comment name="익명" body="저도 관심 있어요. 시간대 맞으면 같이 가고 싶습니다." />
-          <Comment name="with Festival" body="매칭 신청 정보와 커뮤니티 모집 글은 별도로 운영됩니다." />
+          {comments.map((c) => (
+            <Comment key={c.id} name={c.name} body={c.body} />
+          ))}
+          {comments.length === 0 && <p className="no-comments">첫 댓글을 남겨보세요.</p>}
           <div className="comment-input">
-            <input className="wf-input" placeholder="댓글을 입력하세요" />
-            <button>등록</button>
+            <input
+              ref={inputRef}
+              className="wf-input"
+              placeholder="댓글을 입력하세요"
+              value={commentBody}
+              onChange={(e) => setCommentBody(e.target.value)}
+              onKeyDown={handleKeyDown}
+              disabled={submitting}
+            />
+            <button onClick={handleSubmit} disabled={!commentBody.trim() || submitting}>
+              {submitting ? '...' : '등록'}
+            </button>
           </div>
         </section>
       </div>

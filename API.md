@@ -1,6 +1,6 @@
-# with Festival API 명세서
+# withfesti API 명세서
 
-**Base URL** : `VITE_API_BASE_URL` 환경변수로 설정 (예: `https://api.withfestival.kr`)  
+**Base URL** : `VITE_API_BASE_URL` 환경변수로 설정 (예: `https://api.withfesti.kr`)  
 **Content-Type** : `application/json`  
 **인증** : 별도 로그인 없음. 매칭 신청 후 발급되는 `신청번호(matchId, 예: WF-123456)`를 식별자로 사용.
 
@@ -282,6 +282,198 @@
 
 ---
 
+## 4. 관리자
+
+> 관리자 기능은 클라이언트 단에서 `VITE_ADMIN_PASSWORD` 환경변수와 비교하여 세션(`wf_admin_auth`)을 발급합니다.  
+> 서버 측 인증이 필요한 경우 아래 엔드포인트에 별도 토큰 헤더(`Authorization: Bearer <token>`)를 추가하세요.
+
+---
+
+### GET /api/admin/matches
+전체 매칭 신청 목록을 반환합니다.
+
+**Response `200`**
+```json
+[
+  {
+    "id": "WF-483920",
+    "birthYear": "2000",
+    "gender": "여성",
+    "genderMix": "",
+    "studentNo": "27",
+    "college": "공과대학",
+    "mbti": "ENFP",
+    "timeSlots": ["오후", "저녁"],
+    "groupSize": "4명",
+    "contactType": "instagram",
+    "contact": "example_id",
+    "language": "한국어",
+    "nationality": "한국",
+    "preference": "상관없음",
+    "agree": true,
+    "status": "matching",
+    "step": 1,
+    "eta": "오늘 17:00",
+    "createdAt": "2026-05-06T10:00:00Z"
+  }
+]
+```
+
+| 필드 | 타입 | 설명 |
+|------|------|------|
+| id | string | 신청번호 |
+| status | string | `"matching"` / `"confirmed"` / `"completed"` |
+| step | number | 현재 단계 (0~4) |
+| eta | string | 예상 그룹 공개 시각 |
+| createdAt | string | 신청 시각 (ISO 8601) |
+| 나머지 필드 | - | POST /api/matches 요청 본문과 동일 |
+
+---
+
+### PATCH /api/admin/matches/:matchId
+특정 매칭의 상태 또는 단계를 수정합니다.
+
+**Path Parameter**
+
+| 파라미터 | 설명 |
+|----------|------|
+| matchId | 신청번호 (예: `WF-483920`) |
+
+**Request Body** (변경할 필드만 포함)
+```json
+{
+  "status": "confirmed",
+  "step": 3
+}
+```
+
+| 필드 | 타입 | 설명 |
+|------|------|------|
+| status | string | (선택) `"matching"` / `"confirmed"` / `"completed"` |
+| step | number | (선택) 0~4 |
+
+**Response `200`**
+```json
+{
+  "id": "WF-483920",
+  "status": "confirmed",
+  "step": 3,
+  "eta": "오늘 17:00"
+}
+```
+
+---
+
+### DELETE /api/admin/community/posts/:postId
+게시글을 삭제합니다. (관리자 전용)
+
+**Path Parameter**
+
+| 파라미터 | 설명 |
+|----------|------|
+| postId | 게시글 ID |
+
+**Response `200`**
+```json
+{ "deleted": true }
+```
+
+---
+
+### POST /api/admin/matches/suggest
+현재 접수된 전체 매칭 신청을 LLM이 분석하여 최적의 그룹 조합(2그룹 1쌍)을 생성합니다.  
+관리자가 "추천 결과" 탭에서 실행 버튼을 누를 때 호출하며, 백엔드는 전체 신청 목록을 LLM에 전달해 페어링 결과를 반환합니다.
+
+> **처리 시간** : LLM 추론이 포함되어 수 초 소요될 수 있습니다. 클라이언트는 로딩 상태를 표시하세요.
+
+**Request Body** : 없음 (서버가 DB에서 전체 매칭 신청 목록을 직접 조회)
+
+**Response `200`**
+```json
+{
+  "generatedAt": "2026-05-06T10:30:00Z",
+  "pairs": [
+    {
+      "pairId": "PAIR-001",
+      "score": 0.92,
+      "reason": "시간대·언어·선호도 일치율이 높고 단과대가 달라 새로운 만남에 적합합니다.",
+      "groupA": {
+        "id": "WF-120431",
+        "college": "사회과학대학",
+        "timeSlots": ["오후", "저녁"],
+        "groupSize": "4명",
+        "contactType": "instagram",
+        "contact": "festival_mate_a",
+        "language": "한국어",
+        "preference": "상관없음"
+      },
+      "groupB": {
+        "id": "WF-120578",
+        "college": "공과대학",
+        "timeSlots": ["저녁"],
+        "groupSize": "2명",
+        "contactType": "kakao",
+        "contact": "https://open.kakao.com/o/sample-room",
+        "language": "한국어",
+        "preference": "한국인"
+      }
+    }
+  ],
+  "unmatched": ["WF-999999"]
+}
+```
+
+**응답 필드**
+
+| 필드 | 타입 | 설명 |
+|------|------|------|
+| generatedAt | string | 추천 생성 시각 (ISO 8601) |
+| pairs | object[] | LLM이 생성한 그룹 페어 목록 |
+| pairs[].pairId | string | 페어 식별자 (`PAIR-` 접두사 + 3자리 번호) |
+| pairs[].score | number | LLM 매칭 신뢰도 (0.0 ~ 1.0) |
+| pairs[].reason | string | LLM이 판단한 매칭 근거 한 줄 요약 |
+| pairs[].groupA | object | 첫 번째 그룹 정보 |
+| pairs[].groupB | object | 두 번째 그룹 정보 |
+| pairs[].groupA.id | string | 신청번호 |
+| pairs[].groupA.college | string | 단과대 |
+| pairs[].groupA.timeSlots | string[] | 신청 시간대 |
+| pairs[].groupA.groupSize | string | 희망 인원 |
+| pairs[].groupA.contactType | string | 연락 수단 |
+| pairs[].groupA.contact | string | 연락처 |
+| pairs[].groupA.language | string | 사용 언어 |
+| pairs[].groupA.preference | string | 선호 국적 |
+| pairs[].groupB | object | groupA와 동일 구조 |
+| unmatched | string[] | 페어를 찾지 못한 신청번호 목록 |
+
+**LLM 매칭 판단 기준 (백엔드 프롬프트 참고용)**
+
+| 항목 | 가중치 | 설명 |
+|------|--------|------|
+| 시간대 겹침 | 높음 | 두 그룹의 `timeSlots` 교집합이 1개 이상이어야 함 |
+| 언어 일치 | 높음 | `language`가 같은 그룹 우선 |
+| 선호 국적 | 중간 | `preference`가 서로 허용 가능한 조합인지 확인 |
+| 희망 인원 유사도 | 중간 | `groupSize` 숫자 차이가 적을수록 높은 점수 |
+| 단과대 다양성 | 낮음 | 같은 단과대보다 다른 단과대 조합 선호 |
+
+**에러 응답**
+
+| 상태 | 설명 |
+|------|------|
+| 400 | 신청 인원이 2명 미만이어서 페어링 불가 |
+| 502 | LLM 서비스 응답 실패 |
+
+---
+
+### GET /api/admin/matches/suggestions
+가장 최근에 생성된 LLM 추천 결과를 조회합니다.  
+관리자 페이지 진입 시 이전 추천 결과를 복원할 때 사용합니다.
+
+**Response `200`** : `POST /api/admin/matches/suggest` 응답과 동일한 구조
+
+**Response `404`** : 아직 생성된 추천 결과가 없을 때
+
+---
+
 ## 단과대 목록
 
 ```
@@ -298,3 +490,4 @@
 | 변수명 | 설명 |
 |--------|------|
 | `VITE_API_BASE_URL` | 백엔드 API 주소. 미설정 시 Mock 데이터로 동작. |
+| `VITE_ADMIN_PASSWORD` | 관리자 화면 접근 비밀번호. 미설정 시 기본값 사용. |

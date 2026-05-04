@@ -82,6 +82,11 @@ const defaultMatches = [
   },
 ];
 
+const defaultComments = [
+  { id: 1, name: '익명', body: '저도 관심 있어요. 시간대 맞으면 같이 가고 싶습니다.', createdAt: '5분 전' },
+  { id: 2, name: 'withfesti', body: '매칭 신청 정보와 커뮤니티 모집 글은 별도로 운영됩니다.', createdAt: '3분 전' },
+];
+
 const mockDelay = (value) =>
   new Promise((resolve) => {
     window.setTimeout(() => resolve(value), 180);
@@ -139,16 +144,26 @@ const request = async (path, options = {}) => {
   return response.json();
 };
 
+// 실제 API 호출 실패 시 fallback 값을 반환
+const withFallback = async (fn, fallback) => {
+  try {
+    return await fn();
+  } catch {
+    const value = typeof fallback === 'function' ? fallback() : fallback;
+    return mockDelay(value);
+  }
+};
+
 export const api = {
   isMock: !API_BASE_URL,
 
   async getEvent() {
     if (!API_BASE_URL) return mockDelay(defaultEvent);
-    return request('/api/events/current');
+    return withFallback(() => request('/api/events/current'), defaultEvent);
   },
 
   async createMatch(payload) {
-    if (!API_BASE_URL) {
+    const mockCreate = () => {
       const matches = getMockMatches();
       const created = {
         ...payload,
@@ -159,70 +174,58 @@ export const api = {
         createdAt: new Date().toLocaleString('ko-KR'),
       };
       saveMockMatches([created, ...matches]);
-      return mockDelay(created);
-    }
+      return created;
+    };
 
-    return request('/api/matches', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
+    if (!API_BASE_URL) return mockDelay(mockCreate());
+    return withFallback(
+      () => request('/api/matches', { method: 'POST', body: JSON.stringify(payload) }),
+      mockCreate,
+    );
   },
 
   async getMatch(matchId) {
-    if (!API_BASE_URL) {
+    const mockGet = () => {
       const match = getMockMatches().find((item) => item.id === matchId);
       if (!match) throw new Error('매칭 정보를 찾지 못했습니다.');
-      return mockDelay({
-        ...match,
-        summary: {
-          timeSlots: match.timeSlots,
-          groupSize: match.groupSize,
-          contactType: match.contactType,
-        },
-      });
-    }
+      return { ...match, summary: { timeSlots: match.timeSlots, groupSize: match.groupSize, contactType: match.contactType } };
+    };
 
-    return request(`/api/matches/${matchId}`);
+    if (!API_BASE_URL) return mockDelay(mockGet());
+    return withFallback(() => request(`/api/matches/${matchId}`), mockGet);
   },
 
   async getAdminMatches() {
-    if (!API_BASE_URL) {
-      return mockDelay(getMockMatches());
-    }
-
-    return request('/api/admin/matches');
+    if (!API_BASE_URL) return mockDelay(getMockMatches());
+    return withFallback(() => request('/api/admin/matches'), getMockMatches);
   },
 
   async updateAdminMatch(matchId, patch) {
-    if (!API_BASE_URL) {
+    const mockUpdate = () => {
       const nextMatches = getMockMatches().map((item) => {
         if (item.id !== matchId) return item;
         const nextStatus = patch.status || item.status;
-        return {
-          ...item,
-          ...patch,
-          status: nextStatus,
-          step: patch.step ?? statusToStep(nextStatus),
-        };
+        return { ...item, ...patch, status: nextStatus, step: patch.step ?? statusToStep(nextStatus) };
       });
       const updated = nextMatches.find((item) => item.id === matchId);
       saveMockMatches(nextMatches);
-      return mockDelay(updated);
-    }
+      return updated;
+    };
 
-    return request(`/api/admin/matches/${matchId}`, {
-      method: 'PATCH',
-      body: JSON.stringify(patch),
-    });
+    if (!API_BASE_URL) return mockDelay(mockUpdate());
+    return withFallback(
+      () => request(`/api/admin/matches/${matchId}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+      mockUpdate,
+    );
   },
 
   async getPosts() {
     if (!API_BASE_URL) return mockDelay(getMockPosts());
-    return request('/api/community/posts');
+    return withFallback(() => request('/api/community/posts'), getMockPosts);
   },
 
   async createPost(payload) {
-    if (!API_BASE_URL) {
+    const mockCreate = () => {
       const posts = getMockPosts();
       const created = {
         id: Date.now(),
@@ -234,51 +237,46 @@ export const api = {
         comments: 0,
       };
       saveMockPosts([created, ...posts]);
-      return mockDelay(created);
-    }
+      return created;
+    };
 
-    return request('/api/community/posts', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
+    if (!API_BASE_URL) return mockDelay(mockCreate());
+    return withFallback(
+      () => request('/api/community/posts', { method: 'POST', body: JSON.stringify(payload) }),
+      mockCreate,
+    );
   },
 
   async deletePost(postId) {
-    if (!API_BASE_URL) {
-      const nextPosts = getMockPosts().filter((post) => post.id !== postId);
-      saveMockPosts(nextPosts);
-      return mockDelay(true);
-    }
+    const mockDelete = () => {
+      saveMockPosts(getMockPosts().filter((post) => post.id !== postId));
+      return true;
+    };
 
-    return request(`/api/admin/community/posts/${postId}`, {
-      method: 'DELETE',
-    });
+    if (!API_BASE_URL) return mockDelay(mockDelete());
+    return withFallback(
+      () => request(`/api/admin/community/posts/${postId}`, { method: 'DELETE' }),
+      mockDelete,
+    );
   },
 
   async getComments(postId) {
-    if (!API_BASE_URL) {
-      return mockDelay([
-        { id: 1, name: '익명', body: '저도 관심 있어요. 시간대 맞으면 같이 가고 싶습니다.', createdAt: '5분 전' },
-        { id: 2, name: 'with Festival', body: '매칭 신청 정보와 커뮤니티 모집 글은 별도로 운영됩니다.', createdAt: '3분 전' },
-      ]);
-    }
-
-    return request(`/api/community/posts/${postId}/comments`);
+    if (!API_BASE_URL) return mockDelay(defaultComments);
+    return withFallback(() => request(`/api/community/posts/${postId}/comments`), defaultComments);
   },
 
   async createComment(postId, payload) {
-    if (!API_BASE_URL) {
-      return mockDelay({
-        id: Date.now(),
-        name: '익명',
-        body: payload.body,
-        createdAt: '방금 전',
-      });
-    }
-
-    return request(`/api/community/posts/${postId}/comments`, {
-      method: 'POST',
-      body: JSON.stringify(payload),
+    const mockCreate = () => ({
+      id: Date.now(),
+      name: '익명',
+      body: payload.body,
+      createdAt: '방금 전',
     });
+
+    if (!API_BASE_URL) return mockDelay(mockCreate());
+    return withFallback(
+      () => request(`/api/community/posts/${postId}/comments`, { method: 'POST', body: JSON.stringify(payload) }),
+      mockCreate,
+    );
   },
 };

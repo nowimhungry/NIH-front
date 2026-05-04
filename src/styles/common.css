@@ -103,19 +103,15 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .wf-topbar__title {
   flex: 1;
   font-size: 17px;
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: 0;
 }
-.brand-mini span {
-  width: 22px;
-  height: 22px;
+.brand-mini img {
+  width: 32px;
+  height: 32px;
   border-radius: 7px;
-  background: var(--brand);
-  color: #fff;
-  display: grid;
-  place-items: center;
-  font-size: 12px;
-  font-weight: 900;
+  object-fit: cover;
+  display: block;
   margin-right: 8px;
 }
 .wf-iconbtn,

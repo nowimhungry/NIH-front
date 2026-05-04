@@ -26,17 +26,18 @@
   overflow-x: auto;
 }
 .tabs button {
-  border: 0;
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text-2);
-  padding: 9px 13px;
+  border: 1.5px solid #b0c4de;
+  border-radius: 50px;
+  background: #fff;
+  color: #4a6080;
+  padding: 7px 13px;
   white-space: nowrap;
   font-weight: 800;
 }
-.tabs button[data-on] {
-  background: var(--text);
-  color: #fff;
+.tabs button[data-on="true"] {
+  background: #dce8f7;
+  border-color: #314285;
+  color: #1e3a5f;
 }
 .post {
   margin-bottom: 10px;

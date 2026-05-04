@@ -6,7 +6,7 @@ import './HomeScreen.css';
 function HomeScreen({ event, go }) {
   return (
     <>
-      <TopBar title="with Festival" />
+      <TopBar title="withfesti" />
       <div className="wf-scroll home">
         <div className="hero-badge">JBNU FESTIVAL · MAY 6-8</div>
         <h1>축제 같이 갈 사람,<br /><span>바로 찾아드려요</span></h1>
