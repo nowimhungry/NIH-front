@@ -10,8 +10,10 @@ import CommunityScreen from './screens/CommunityScreen';
 import PostDetailScreen from './screens/PostDetailScreen';
 import WriteScreen from './screens/WriteScreen';
 import MyScreen from './screens/MyScreen';
+import AdminScreen from './screens/AdminScreen';
 
 function App() {
+  const isAdminPath = window.location.pathname === '/admin';
   const [route, setRoute] = useState('home');
   const [event, setEvent] = useState(null);
   const [posts, setPosts] = useState([]);
@@ -30,9 +32,12 @@ function App() {
   };
 
   useEffect(() => {
+    if (isAdminPath) return undefined;
+
     api.getEvent().then(setEvent).catch(() => setError('축제 정보를 불러오지 못했습니다.'));
     api.getPosts().then(setPosts).catch(() => {});
-  }, []);
+    return undefined;
+  }, [isAdminPath]);
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -117,6 +122,10 @@ function App() {
     saveMatchId,
     setToast,
   };
+
+  if (isAdminPath) {
+    return <AdminScreen />;
+  }
 
   return (
     <div className="wf-web">
