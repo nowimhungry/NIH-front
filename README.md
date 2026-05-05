@@ -1,8 +1,8 @@
-![with Festival preview](assets/image.png)
+![with Festi preview](assets/image.png)
 
-# with Festival Frontend
+# with Festi Frontend
 
-전북대학교 축제 동행 매칭 서비스 `with Festival`의 React + Vite 프론트엔드입니다.
+전북대학교 축제 동행 매칭 서비스 `with Festi`의 React + Vite 프론트엔드입니다.
 
 보내준 프로토타입의 모바일 앱 디자인을 바탕으로 만들었고, API 주소를 설정하면 실제 백엔드로 요청을 보냅니다.
 

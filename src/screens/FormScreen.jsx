@@ -1,39 +1,55 @@
 import { useState } from 'react';
 import TopBar from '../components/TopBar';
+import BottomNav from '../components/BottomNav';
 import Stepper from '../components/Stepper';
 import Field from '../components/Field';
 import ChipGroup from '../components/ChipGroup';
-import { colleges, festivalDates, groupSizeNumbers, timeSlots } from '../constants/matching';
+import { colleges, emptyForm, festivalDates, groupSizeNumbers, timeSlots } from '../constants/matching';
 import { option, tv } from '../i18n';
+import { api } from '../services/api';
 import './FormScreen.css';
 
-function FormScreen({ form, setForm, submitMatch, loading, go, locale, t }) {
+function FormScreen({ form, setForm, submitMatch, loading, go, locale, t, verifyOpenChat }) {
   const [step, setStep] = useState(0);
   const [collegeOpen, setCollegeOpen] = useState(false);
   const [birthYearDraft, setBirthYearDraft] = useState('');
   const [studentNoDraft, setStudentNoDraft] = useState('');
   const [formNotice, setFormNotice] = useState('');
+  const [openChatVerified, setOpenChatVerified] = useState('');
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [helpQuestion, setHelpQuestion] = useState('');
+  const [helpAnswer, setHelpAnswer] = useState('');
+  const [helpLoading, setHelpLoading] = useState(false);
+  const [helpError, setHelpError] = useState('');
   const update = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
   const splitOrderedValues = (value) => (value ? value.split(', ').filter(Boolean) : []);
   const countValue = (items, value) => items.filter((item) => item === value).length;
   const maxOwnMembers = Number(form.groupSizeMin) || 0;
   const mbtiOptions = ['ENFP', 'ENFJ', 'ENTP', 'ENTJ', 'ESFP', 'ESFJ', 'ESTP', 'ESTJ', 'INFP', 'INFJ', 'INTP', 'INTJ', 'ISFP', 'ISFJ', 'ISTP', 'ISTJ'];
   const formatGroupSize = (min, max) => (min === max ? `${min}명` : `${min}-${max}명`);
+  const maxTargetMembers = Math.max(1, 8 - (Number(form.groupSizeMin) || 1));
+  const ownGroupSizeOptions = groupSizeNumbers.filter((number) => number < 8);
+  const targetGroupSizeOptions = groupSizeNumbers.filter((number) => number <= maxTargetMembers);
   const updateOwnGroupSize = (value) => {
     if (!value) {
-      setForm((prev) => ({ ...prev, birthYear: '', gender: '', studentNo: '', college: '', mbti: '', groupSizeMin: '', groupSizeMax: '', groupSize: '' }));
+      setForm((prev) => ({ ...prev, birthYear: '', ownNationality: '', gender: '', studentNo: '', college: '', mbti: '', groupSizeMin: '', groupSizeMax: '', groupSize: '', targetGroupSizeMin: 1, targetGroupSizeMax: 7, targetGroupSize: '1-7명' }));
       return;
     }
     const number = Number(value);
     setForm((prev) => {
       const birthYearsInOrder = splitOrderedValues(prev.birthYear).slice(0, number);
+      const ownNationalitiesInOrder = splitOrderedValues(prev.ownNationality).slice(0, number);
       const gendersInOrder = splitOrderedValues(prev.gender).slice(0, number);
       const studentNosInOrder = splitOrderedValues(prev.studentNo).slice(0, number);
       const collegesInOrder = prev.college ? prev.college.split(', ').filter(Boolean).slice(0, number) : [];
       const mbtisInOrder = splitOrderedValues(prev.mbti).slice(0, number);
+      const nextTargetMax = Math.max(1, 8 - number);
+      const targetMin = Math.min(Number(prev.targetGroupSizeMin) || 1, nextTargetMax);
+      const targetMax = Math.min(Number(prev.targetGroupSizeMax) || nextTargetMax, nextTargetMax);
       return {
         ...prev,
         birthYear: birthYearsInOrder.join(', '),
+        ownNationality: ownNationalitiesInOrder.join(', '),
         gender: gendersInOrder.join(', '),
         studentNo: studentNosInOrder.join(', '),
         college: collegesInOrder.join(', '),
@@ -41,15 +57,22 @@ function FormScreen({ form, setForm, submitMatch, loading, go, locale, t }) {
         groupSizeMin: number,
         groupSizeMax: number,
         groupSize: `${number}명`,
+        targetGroupSizeMin: targetMin,
+        targetGroupSizeMax: targetMax,
+        targetGroupSize: formatGroupSize(targetMin, targetMax),
       };
     });
   };
   const updateTargetGroupSize = (key, value) => {
     const number = Number(value);
     setForm((prev) => {
-      const next = { ...prev, [key]: number };
-      if (key === 'targetGroupSizeMin' && number > next.targetGroupSizeMax) next.targetGroupSizeMax = number;
-      if (key === 'targetGroupSizeMax' && number < next.targetGroupSizeMin) next.targetGroupSizeMin = number;
+      const limit = Math.max(1, 8 - (Number(prev.groupSizeMin) || 1));
+      const clamped = Math.min(number, limit);
+      const next = { ...prev, [key]: clamped };
+      if (key === 'targetGroupSizeMin' && clamped > next.targetGroupSizeMax) next.targetGroupSizeMax = clamped;
+      if (key === 'targetGroupSizeMax' && clamped < next.targetGroupSizeMin) next.targetGroupSizeMin = clamped;
+      next.targetGroupSizeMin = Math.min(next.targetGroupSizeMin, limit);
+      next.targetGroupSizeMax = Math.min(next.targetGroupSizeMax, limit);
       next.targetGroupSize = formatGroupSize(next.targetGroupSizeMin, next.targetGroupSizeMax);
       return next;
     });
@@ -57,6 +80,7 @@ function FormScreen({ form, setForm, submitMatch, loading, go, locale, t }) {
   const selectedGenders = splitOrderedValues(form.gender);
   const selectedColleges = splitOrderedValues(form.college);
   const selectedBirthYears = splitOrderedValues(form.birthYear);
+  const selectedOwnNationalities = splitOrderedValues(form.ownNationality);
   const selectedStudentNos = splitOrderedValues(form.studentNo);
   const selectedMbtis = splitOrderedValues(form.mbti);
   const canAddOwnValue = (items) => maxOwnMembers > 0 && items.length < maxOwnMembers;
@@ -85,6 +109,42 @@ function FormScreen({ form, setForm, submitMatch, loading, go, locale, t }) {
     });
     clearDraft('');
   };
+  const isEmptyApplication = JSON.stringify(form) === JSON.stringify(emptyForm);
+  const goBack = () => {
+    if (step > 0) {
+      setStep(step - 1);
+      return;
+    }
+    if (isEmptyApplication) {
+      go('intro');
+      return;
+    }
+    go('intro');
+  };
+  const askHelp = async () => {
+    const question = helpQuestion.trim();
+    if (!question) return;
+    setHelpLoading(true);
+    setHelpError('');
+    setHelpAnswer('');
+    try {
+      const result = await api.askHelp(question, `application-step-${step + 1}`);
+      setHelpAnswer(result.answer || '답변을 생성하지 못했습니다.');
+    } catch (error) {
+      setHelpError(error.message || '도움말 답변을 불러오지 못했습니다.');
+    } finally {
+      setHelpLoading(false);
+    }
+  };
+  const GuideBanner = ({ title, body }) => (
+    <div className="form-guide-banner form-guide-banner--solid">
+      <div>
+        <strong>{title}</strong>
+        <span>{body}</span>
+      </div>
+      <button className="form-help-trigger" type="button" aria-label="도움말 질문" onClick={() => setHelpOpen(true)}>?</button>
+    </div>
+  );
   const updateOrderedValue = (key, value) => {
     if (!maxOwnMembers) {
       showMemberCountNotice();
@@ -105,11 +165,34 @@ function FormScreen({ form, setForm, submitMatch, loading, go, locale, t }) {
         : [...prev.timeSlots, time],
     }));
   };
+  const normalizedContact = form.contact.trim().replace(/^@+/, '').toLowerCase();
+  const normalizedOpenChat = form.openChatUrl.trim();
+  const isInstagramValid = /^[a-z0-9._]{1,30}$/i.test(normalizedContact)
+    && !normalizedContact.startsWith('.')
+    && !normalizedContact.endsWith('.')
+    && !normalizedContact.includes('..');
+  const isOpenChatVerified = Boolean(normalizedOpenChat && openChatVerified === normalizedOpenChat);
+  const isContactReady = Boolean(isInstagramValid && isOpenChatVerified);
+  const verifyOpenChatContact = async () => {
+    if (!normalizedOpenChat) {
+      setFormNotice('오픈채팅 링크를 입력해주세요.');
+      return;
+    }
+    const result = await verifyOpenChat(normalizedOpenChat);
+    if (result?.exists) {
+      setOpenChatVerified(result.openChatUrl);
+      setFormNotice('오픈채팅 링크 확인 완료');
+      window.clearTimeout(showMemberCountNotice.timer);
+      showMemberCountNotice.timer = window.setTimeout(() => setFormNotice(''), 1800);
+    }
+  };
   const translateList = (value) => splitOrderedValues(value).map((item) => tv(locale, item)).join(', ');
   const summaryItems = [
     [t('instagramId'), form.contact ? `@${form.contact.replace(/^@/, '')}` : '-'],
+    ['오픈채팅 링크', form.openChatUrl || '-'],
     [t('ownGroupSize'), form.groupSize || '-'],
     [t('birthYear'), form.birthYear || '-'],
+    [t('ownNationality'), translateList(form.ownNationality) || '-'],
     [t('gender'), translateList(form.gender) || '-'],
     [t('studentNo'), form.studentNo || '-'],
     [t('college'), form.college || '-'],
@@ -128,18 +211,26 @@ function FormScreen({ form, setForm, submitMatch, loading, go, locale, t }) {
     (
       <>
         {formNotice && <div className="form-notice">{formNotice}</div>}
-        <div className="form-guide-banner form-guide-banner--solid">
-          <strong>{t('ownInfoBannerTitle')}</strong>
-          <span>{t('formStep0')}</span>
-        </div>
+        <GuideBanner title={t('ownInfoBannerTitle')} body={t('formStep0')} />
         <Field label={t('instagramId')}>
           <input className="wf-input" value={form.contact} onChange={(e) => { update('contactType', 'instagram'); update('contact', e.target.value); }} placeholder={t('instagramPlaceholder')} />
-          <p className="field-warning">{t('instagramWarning')}</p>
+          <p className="field-warning field-warning--muted">인스타그램 ID는 운영진이 수동으로 확인합니다.</p>
+          {normalizedContact && !isInstagramValid && <p className="field-warning">영문, 숫자, 밑줄(_), 점(.)만 입력할 수 있습니다.</p>}
+        </Field>
+        <Field label="오픈채팅방 링크">
+          <div className="verify-row verify-row--wide">
+            <input className="wf-input" value={form.openChatUrl} onChange={(e) => { update('openChatUrl', e.target.value); setOpenChatVerified(''); }} placeholder="https://open.kakao.com/o/..." />
+            <button type="button" data-verified={isOpenChatVerified || undefined} disabled={!normalizedOpenChat || loading || isOpenChatVerified} onClick={verifyOpenChatContact}>
+              {isOpenChatVerified ? '완료' : '확인'}
+            </button>
+          </div>
+          <p className="field-warning">보조연락처인 오픈채팅 링크를 꼭 넣어주세요.</p>
+          {normalizedOpenChat && !isOpenChatVerified && <p className="field-warning">*오픈채팅 링크 확인 후 다음 단계로 이동할 수 있습니다.</p>}
         </Field>
         <Field label={t('ownGroupSize')}>
           <select className="wf-input" value={form.groupSizeMin} onChange={(e) => updateOwnGroupSize(e.target.value)}>
             <option value="">{t('groupSizePlaceholder')}</option>
-            {groupSizeNumbers.map((number) => <option key={number} value={number}>{number}{locale === 'ko' ? t('peopleUnit') : ''}</option>)}
+            {ownGroupSizeOptions.map((number) => <option key={number} value={number}>{number}{locale === 'ko' ? t('peopleUnit') : ''}</option>)}
           </select>
         </Field>
         <section className="team-member-card">
@@ -157,10 +248,22 @@ function FormScreen({ form, setForm, submitMatch, loading, go, locale, t }) {
               <button type="button" className="add-row__btn" disabled={!canAddOwnValue(selectedBirthYears)} onClick={() => addInputValue('birthYear', birthYearDraft, setBirthYearDraft)}>{t('add')}</button>
             </div>
           </Field>
+          <Field label={t('ownNationality')}>
+            <div className="selected-values">{translateList(form.ownNationality) || t('ownNationalityAddPlaceholder')}</div>
+            <div className="chip-group">
+              {['한국', '그외'].map((value) => (
+                <button type="button" key={value} className="count-chip" data-on={selectedOwnNationalities.includes(value)} disabled={!canAddOwnValue(selectedOwnNationalities)} onClick={() => updateOrderedValue('ownNationality', value)}>
+                  {tv(locale, value)}
+                  {countValue(selectedOwnNationalities, value) > 0 && <span>{countValue(selectedOwnNationalities, value)}</span>}
+                </button>
+              ))}
+            </div>
+            {form.ownNationality && <button type="button" className="clear-inline" onClick={() => removeLastOrderedValue('ownNationality')}>{t('clear')}</button>}
+          </Field>
           <Field label={t('gender')}>
             <div className="selected-values">{form.gender || t('genderAddPlaceholder')}</div>
             <div className="chip-group">
-              {['여성', '남성', '기타'].map((value) => (
+              {['여성', '남성'].map((value) => (
                 <button type="button" key={value} className="count-chip" data-on={selectedGenders.includes(value)} disabled={!canAddOwnValue(selectedGenders)} onClick={() => updateOrderedValue('gender', value)}>
                   {tv(locale, value)}
                   {countValue(selectedGenders, value) > 0 && <span>{countValue(selectedGenders, value)}</span>}
@@ -211,10 +314,7 @@ function FormScreen({ form, setForm, submitMatch, loading, go, locale, t }) {
     ),
     (
       <>
-        <div className="form-guide-banner form-guide-banner--solid">
-          <strong>{t('ownInfoBannerTitle')}</strong>
-          <span>{t('preferenceTimeBannerBody')}</span>
-        </div>
+        <GuideBanner title={t('ownInfoBannerTitle')} body={t('preferenceTimeBannerBody')} />
         <Field label={t('eventDate')} note={<span className="field-note-alert">{t('eventDateWarning')}</span>}>
           <ChipGroup value={form.eventDate} set={(value) => update('eventDate', value)} items={festivalDates.map((value) => option(locale, value))} />
         </Field>
@@ -248,25 +348,22 @@ function FormScreen({ form, setForm, submitMatch, loading, go, locale, t }) {
     ),
     (
       <>
-        <div className="form-guide-banner form-guide-banner--solid">
-          <strong>{t('targetTeamBannerTitle')}</strong>
-          <span>{t('formStep2')}</span>
-        </div>
+        <GuideBanner title={t('targetTeamBannerTitle')} body={t('formStep2')} />
         <Field label={t('desiredGender')}>
-          <ChipGroup value={form.desiredGender} set={(value) => update('desiredGender', value)} items={['여성', '남성', '혼성', '상관없음'].map((value) => option(locale, value))} />
+          <ChipGroup value={form.desiredGender === '혼성' ? '상관없음' : form.desiredGender} set={(value) => update('desiredGender', value)} items={['여성', '남성', '상관없음'].map((value) => option(locale, value))} />
         </Field>
         <Field label={t('targetGroupSizeRange')}>
           <div className="range-row">
             <label>
               <span>{t('minPeople')}</span>
               <select className="wf-input" value={form.targetGroupSizeMin} onChange={(e) => updateTargetGroupSize('targetGroupSizeMin', e.target.value)}>
-                {groupSizeNumbers.map((number) => <option key={number} value={number}>{number}{locale === 'ko' ? t('peopleUnit') : ''}</option>)}
+                {targetGroupSizeOptions.map((number) => <option key={number} value={number}>{number}{locale === 'ko' ? t('peopleUnit') : ''}</option>)}
               </select>
             </label>
             <label>
               <span>{t('maxPeople')}</span>
               <select className="wf-input" value={form.targetGroupSizeMax} onChange={(e) => updateTargetGroupSize('targetGroupSizeMax', e.target.value)}>
-                {groupSizeNumbers.map((number) => <option key={number} value={number}>{number}{locale === 'ko' ? t('peopleUnit') : ''}</option>)}
+                {targetGroupSizeOptions.map((number) => <option key={number} value={number}>{number}{locale === 'ko' ? t('peopleUnit') : ''}</option>)}
               </select>
             </label>
           </div>
@@ -280,11 +377,20 @@ function FormScreen({ form, setForm, submitMatch, loading, go, locale, t }) {
     ),
     (
       <>
-        <label className="agree">
-          <input type="checkbox" checked={form.agree} onChange={(e) => update('agree', e.target.checked)} />
-          <span>{t('privacyAgree')}</span>
-        </label>
-        <p className="privacy">{t('privacyNote')}</p>
+        <section className="agreement-box">
+          <label className="agree">
+            <input type="checkbox" checked={form.agree} onChange={(e) => update('agree', e.target.checked)} />
+            <span>{t('privacyAgree')}</span>
+          </label>
+          <label className="agree">
+            <input type="checkbox" checked={form.instagramShareAgree} onChange={(e) => update('instagramShareAgree', e.target.checked)} />
+            <span>{t('instagramShareAgree')}</span>
+          </label>
+          <p className="privacy privacy--inline">
+            <span>{t('privacyNote')}</span>
+            <span className="privacy--warning">{t('instagramShareRequiredNote')}</span>
+          </p>
+        </section>
         <section className="application-review">
           <h2>{t('reviewApplicationTitle')}</h2>
           <dl>
@@ -302,17 +408,49 @@ function FormScreen({ form, setForm, submitMatch, loading, go, locale, t }) {
 
   return (
     <>
-      <TopBar title={t('matchInfo')} onBack={() => go('intro')} />
+      <TopBar title={t('submitMatching')} />
       <Stepper total={4} current={step} />
       <div className="wf-scroll form">
         {pages[step]}
       </div>
       <div className="wf-cta two">
-        <button className="wf-btn wf-btn--ghost" disabled={step === 0} onClick={() => setStep(step - 1)}>{t('prev')}</button>
-        <button className="wf-btn" disabled={loading} onClick={() => step === 3 ? submitMatch() : setStep(step + 1)}>
+        <button className="wf-btn wf-btn--ghost" onClick={goBack}>{t('prev')}</button>
+        <button className="wf-btn" disabled={loading || (step === 0 && !isContactReady)} onClick={() => step === 3 ? submitMatch() : setStep(step + 1)}>
           {step === 3 ? (loading ? t('submitting') : t('submitMatching')) : t('next')}
         </button>
       </div>
+      {helpOpen && (
+        <div className="form-help-modal" role="dialog" aria-modal="true" aria-label="신청 도움말">
+          <div className="form-help-modal__panel">
+            <button className="form-help-close" type="button" aria-label="닫기" onClick={() => setHelpOpen(false)}>×</button>
+            <div className="form-help-head">
+              <span>?</span>
+              <div>
+                <h2>신청 도움말</h2>
+                <p>신청 중 궁금한 점을 물어보세요.</p>
+              </div>
+            </div>
+            <a className="form-help-contact" href="https://open.kakao.com/o/s9WWRxti" target="_blank" rel="noreferrer">
+              운영진 문의창구: https://open.kakao.com/o/s9WWRxti
+            </a>
+            <textarea
+              className="form-help-question"
+              value={helpQuestion}
+              onChange={(event) => { setHelpQuestion(event.target.value); setHelpError(''); }}
+              placeholder="예: 상대 팀 인원은 어떻게 고르면 되나요?"
+              rows={5}
+            />
+            {helpError && <p className="form-help-error">{helpError}</p>}
+            <div className="form-help-answer">
+              {helpAnswer || (helpLoading ? '답변을 생성하고 있습니다.' : '질문을 입력하고 아래 버튼을 눌러주세요.')}
+            </div>
+            <button className="form-help-submit" type="button" disabled={helpLoading || !helpQuestion.trim()} onClick={askHelp}>
+              {helpLoading ? '생성 중' : '질문하기'}
+            </button>
+          </div>
+        </div>
+      )}
+      <BottomNav active="intro" go={go} t={t} />
     </>
   );
 }

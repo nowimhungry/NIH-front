@@ -1,14 +1,18 @@
 import { useState } from 'react';
 import TopBar from '../components/TopBar';
+import BottomNav from '../components/BottomNav';
+import { tv } from '../i18n';
 import './CompleteScreen.css';
 
-function CompleteScreen({ match, form, go, t }) {
+function CompleteScreen({ match, form, go, locale, t }) {
   const [copied, setCopied] = useState(false);
   const matchId = match?.id || 'WF-000000';
   const saved = { ...form, ...match };
+  const translateList = (value) => (value ? value.split(', ').filter(Boolean).map((item) => tv(locale, item)).join(', ') : '');
   const detailRows = [
     [t('ownGroupSize'), saved.groupSize || '-'],
     [t('birthYear'), saved.birthYear || '-'],
+    [t('ownNationality'), translateList(saved.ownNationality) || '-'],
     [t('gender'), saved.gender || '-'],
     [t('studentNo'), saved.studentNo || '-'],
     [t('college'), saved.college || '-'],
@@ -155,6 +159,7 @@ function CompleteScreen({ match, form, go, t }) {
         <button className="wf-btn" onClick={() => go('status')}>{t('checkStatus')}</button>
         <button className="link-btn" onClick={() => go('home')}>{t('goHome')}</button>
       </div>
+      <BottomNav active="intro" go={go} t={t} />
     </>
   );
 }

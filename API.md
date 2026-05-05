@@ -1,4 +1,4 @@
-# with Festival API 명세서
+# with Festi API 명세서
 
 **Base URL** : `VITE_API_BASE_URL` 환경변수로 설정 (예: `https://api.withfestival.kr`)  
 **Content-Type** : `application/json`  

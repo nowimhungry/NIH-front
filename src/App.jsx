@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './services/api';
 import { emptyForm } from './constants/matching';
 import { createT, getLocale, setLocaleStorage } from './i18n';
@@ -29,10 +29,14 @@ function App() {
   const [toast, setToast] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [moderationLoading, setModerationLoading] = useState(false);
   const [myMatchId, setMyMatchId] = useState(() => localStorage.getItem('wf_match_id') || '');
   const [communityUserId, setCommunityUserId] = useState(() => localStorage.getItem(COMMUNITY_USER_KEY) || '');
   const [postMessages, setPostMessages] = useState([]);
+  const [chatThreads, setChatThreads] = useState([]);
+  const [groupMessages, setGroupMessages] = useState([]);
   const [locale, setLocale] = useState(() => getLocale());
+  const errorTouchStartX = useRef(null);
   const t = useMemo(() => createT(locale), [locale]);
 
   const toggleLocale = () => {
@@ -87,6 +91,25 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  useEffect(() => {
+    if (!error) return undefined;
+    const timer = window.setTimeout(() => setError(''), 5000);
+    return () => window.clearTimeout(timer);
+  }, [error]);
+
+  const dismissError = () => setError('');
+
+  const startErrorSwipe = (event) => {
+    errorTouchStartX.current = event.touches[0]?.clientX ?? null;
+  };
+
+  const endErrorSwipe = (event) => {
+    if (errorTouchStartX.current === null) return;
+    const endX = event.changedTouches[0]?.clientX ?? errorTouchStartX.current;
+    if (Math.abs(endX - errorTouchStartX.current) > 48) dismissError();
+    errorTouchStartX.current = null;
+  };
+
   const go = (next) => {
     setError('');
     setRoute(next);
@@ -98,18 +121,61 @@ function App() {
     go('postDetail');
   };
 
-  const communityAuthorId = myMatchId || communityUserId;
+  const communityAuthorId = myMatchId || communityUserId || 'ANON';
 
-  const registerCommunityUser = async (instagram) => {
+  const registerCommunityUser = async (contact) => {
     setLoading(true);
     setError('');
     try {
-      const user = await api.createCommunityUser({ instagram });
+      const payload = typeof contact === 'string' ? { instagram: contact } : contact;
+      const user = await api.createCommunityUser(payload);
+      if (user?.usable === false || user?.pendingApproval || !user?.isInstagramVerified) {
+        setError(user?.message || '아직 인증이 완료되지 않은 아이디입니다.\n오픈채팅방 링크를 입력해주세요.');
+        return user;
+      }
       saveCommunityUserId(user.id);
-      setToast(t('communityUserCreatedToast').replace('{id}', user.id));
+      setToast(t(user.existing ? 'communityUserExistingToast' : 'communityUserCreatedToast').replace('{id}', user.id));
       return user;
     } catch (err) {
       setError(err.message || t('communityUserCreateFailed'));
+      return null;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const findCommunityUserByInstagram = async (instagram, openChatUrl = '') => {
+    try {
+      return await api.findCommunityUserByInstagram(instagram, openChatUrl);
+    } catch {
+      return null;
+    }
+  };
+
+  const verifyInstagram = async (instagram) => {
+    setLoading(true);
+    setError('');
+    try {
+      const result = await api.verifyInstagram(instagram);
+      setToast('아이디 확인 완료');
+      return result;
+    } catch (err) {
+      setError(err.message || '존재하는 인스타그램 ID를 입력해주세요.');
+      return null;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const verifyOpenChat = async (openChatUrl) => {
+    setLoading(true);
+    setError('');
+    try {
+      const result = await api.verifyOpenChat(openChatUrl);
+      setToast('아이디 확인 완료');
+      return result;
+    } catch (err) {
+      setError(err.message || '존재하는 오픈채팅 링크를 입력해주세요.');
       return null;
     } finally {
       setLoading(false);
@@ -121,8 +187,10 @@ function App() {
     const ownGroupCount = Number(form.groupSizeMin) || 0;
     const requiredFields = [
       ['contact', t('instagramId')],
+      ['openChatUrl', '오픈채팅 링크'],
       ['groupSize', t('ownGroupSize')],
       ['birthYear', t('birthYear')],
+      ['ownNationality', t('ownNationality')],
       ['gender', t('gender')],
       ['studentNo', t('studentNo')],
       ['college', t('college')],
@@ -136,6 +204,7 @@ function App() {
       .map(([, label]) => label);
     const countCheckedFields = [
       ['birthYear', t('birthYear')],
+      ['ownNationality', t('ownNationality')],
       ['gender', t('gender')],
       ['studentNo', t('studentNo')],
       ['college', t('college')],
@@ -147,10 +216,11 @@ function App() {
         .map(([, label]) => label)
       : [];
 
-    if (missingFields.length || !form.agree) {
+    if (missingFields.length || !form.agree || !form.instagramShareAgree) {
       const missingText = missingFields.length ? missingFields.join(', ') : '';
       const agreeText = !form.agree ? t('privacyAgreeShort') : '';
-      setError(t('missingRequiredFields').replace('{fields}', [missingText, agreeText].filter(Boolean).join(', ')));
+      const instagramShareText = !form.instagramShareAgree ? t('instagramShareAgreeShort') : '';
+      setError(t('missingRequiredFields').replace('{fields}', [missingText, agreeText, instagramShareText].filter(Boolean).join(', ')));
       return;
     }
     if (countMismatchFields.length) {
@@ -190,9 +260,44 @@ function App() {
     }
   };
 
-  const submitPost = async (payload) => {
-    if (!communityAuthorId) return;
+  const findMatchByInstagram = async (instagram, openChatUrl = '') => {
     setLoading(true);
+    setError('');
+    try {
+      const found = await api.findMatchByInstagram(instagram, openChatUrl);
+      setMatch(found);
+      saveMatchId(found.id);
+      setToast(`매칭 코드를 찾았습니다: ${found.id}`);
+      return found;
+    } catch (err) {
+      setError(err.message || '해당 인스타그램으로 신청된 매칭을 찾지 못했습니다.');
+      return null;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const findMatchesByInstagram = async (instagram, openChatUrl = '') => {
+    setLoading(true);
+    setError('');
+    try {
+      const result = await api.findMatchesByInstagram(instagram, openChatUrl);
+      return result.matches || [];
+    } catch (err) {
+      setError(err.message || '해당 인스타그램으로 신청된 매칭을 찾지 못했습니다.');
+      return [];
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const submitPost = async (payload) => {
+    if (communityAuthorId === 'ANON') {
+      setError(t('communityIdRequired'));
+      return;
+    }
+    setLoading(true);
+    setModerationLoading(true);
     setError('');
     try {
       const created = await api.createPost({ ...payload, authorId: communityAuthorId });
@@ -202,6 +307,7 @@ function App() {
     } catch (err) {
       setError(err.message || t('postCreateFailed'));
     } finally {
+      setModerationLoading(false);
       setLoading(false);
     }
   };
@@ -228,6 +334,7 @@ function App() {
     const authorId = authorIdOverride || communityAuthorId;
     if (!authorId) return;
     setLoading(true);
+    setModerationLoading(true);
     setError('');
     try {
       const updated = await api.updatePost(postId, { ...payload, authorId });
@@ -237,6 +344,7 @@ function App() {
     } catch (err) {
       setError(err.message || t('postUpdateFailed'));
     } finally {
+      setModerationLoading(false);
       setLoading(false);
     }
   };
@@ -252,8 +360,8 @@ function App() {
   };
 
   const sendPostMessage = async (postId, body) => {
-    if (!communityAuthorId) return;
     setLoading(true);
+    setModerationLoading(true);
     setError('');
     try {
       const created = await api.createPostMessage(postId, { authorId: communityAuthorId, body });
@@ -261,6 +369,66 @@ function App() {
     } catch (err) {
       setError(err.message || t('chatSendFailed'));
     } finally {
+      setModerationLoading(false);
+      setLoading(false);
+    }
+  };
+
+  const loadChatThreads = async () => {
+    if (!myMatchId && !communityUserId) {
+      setChatThreads([]);
+      return;
+    }
+    try {
+      const threads = await api.getChatThreads(communityAuthorId);
+      setChatThreads(threads);
+    } catch (err) {
+      setError(err.message || t('chatLoadFailed'));
+    }
+  };
+
+  const loadGroupMessages = async () => {
+    try {
+      const messages = await api.getGroupChatMessages();
+      setGroupMessages(messages);
+    } catch (err) {
+      setError(err.message || t('chatLoadFailed'));
+    }
+  };
+
+  const refreshCommunity = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const [nextPosts, nextMessages] = await Promise.all([
+        api.getPosts(),
+        api.getGroupChatMessages(),
+      ]);
+      setPosts(nextPosts);
+      setGroupMessages(nextMessages);
+      setToast(t('communityRefreshedToast'));
+    } catch (err) {
+      setError(err.message || t('communityRefreshFailed'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const sendGroupMessage = async (body) => {
+    if (communityAuthorId === 'ANON') {
+      setError(t('chatLoginRequired'));
+      return;
+    }
+    setLoading(true);
+    setModerationLoading(true);
+    setError('');
+    try {
+      const created = await api.createGroupChatMessage({ authorId: communityAuthorId, body });
+      setGroupMessages((prev) => [...prev, created]);
+    } catch (err) {
+      setError(err.message || t('chatSendFailed'));
+    } finally {
+      setModerationLoading(false);
       setLoading(false);
     }
   };
@@ -273,6 +441,7 @@ function App() {
     setForm,
     match,
     loading,
+    moderationLoading,
     go,
     submitMatch,
     refreshMatch,
@@ -281,12 +450,24 @@ function App() {
     updatePost,
     loadPostMessages,
     sendPostMessage,
+    loadChatThreads,
+    loadGroupMessages,
+    refreshCommunity,
+    sendGroupMessage,
     openPost,
     myMatchId,
     communityUserId,
     communityAuthorId,
     registerCommunityUser,
+    findCommunityUserByInstagram,
+    verifyInstagram,
+    verifyOpenChat,
+    findMatchesByInstagram,
+    findMatchByInstagram,
+    saveCommunityUserId,
     postMessages,
+    chatThreads,
+    groupMessages,
     saveMatchId,
     setToast,
     locale,
@@ -307,7 +488,17 @@ function App() {
       <div className="wf-phone">
         <div className="wf-screen">
           <button className="wf-lang-toggle" type="button" onClick={toggleLocale}>{t('langLabel')}</button>
-          {error && <div className="wf-error">{error}</div>}
+          {error && (
+            <div
+              className="wf-error"
+              role="alert"
+              onClick={dismissError}
+              onTouchStart={startErrorSwipe}
+              onTouchEnd={endErrorSwipe}
+            >
+              {error}
+            </div>
+          )}
           {route === 'home' && <HomeScreen {...props} />}
           {route === 'intro' && <IntroScreen {...props} />}
           {route === 'form' && <FormScreen {...props} />}

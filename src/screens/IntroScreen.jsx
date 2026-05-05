@@ -1,11 +1,12 @@
 import TopBar from '../components/TopBar';
+import BottomNav from '../components/BottomNav';
 import GuideItem from '../components/GuideItem';
 import './IntroScreen.css';
 
 function IntroScreen({ go, t }) {
   return (
     <>
-      <TopBar title={t('matchingGuide')} onBack={() => go('home')} />
+      <TopBar title={t('matchingGuide')} />
       <div className="wf-scroll intro">
         <h1>{t('guideTitle').split('\n').map((line) => <span key={line}>{line}<br /></span>)}</h1>
         {[
@@ -19,6 +20,7 @@ function IntroScreen({ go, t }) {
         </div>
       </div>
       <div className="wf-cta"><button className="wf-btn" onClick={() => go('form')}>{t('startApply')}</button></div>
+      <BottomNav active="intro" go={go} t={t} />
     </>
   );
 }

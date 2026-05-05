@@ -1,4 +1,5 @@
 import TopBar from '../components/TopBar';
+import BottomNav from '../components/BottomNav';
 import { statusSteps } from '../constants/matching';
 import { tv } from '../i18n';
 import './StatusScreen.css';
@@ -41,6 +42,7 @@ function StatusScreen({ match, form, refreshMatch, loading, go, myMatchId, local
         )}
       </div>
       {(match || myMatchId) && <div className="wf-cta"><button className="wf-btn" disabled={loading} onClick={refreshMatch}>{loading ? t('refreshing') : t('refreshStatus')}</button></div>}
+      <BottomNav active="intro" go={go} t={t} />
     </>
   );
 }

@@ -87,6 +87,32 @@ export const api = {
     return request('/api/events/current');
   },
 
+  async verifyInstagram(instagram) {
+    if (!API_BASE_URL) return mockDelay({ instagram: instagram.replace(/^@/, '').toLowerCase(), exists: true });
+    return request('/api/instagram/verify', {
+      method: 'POST',
+      body: JSON.stringify({ instagram }),
+    });
+  },
+
+  async verifyOpenChat(openChatUrl) {
+    if (!API_BASE_URL) return mockDelay({ openChatUrl, exists: true });
+    return request('/api/openchat/verify', {
+      method: 'POST',
+      body: JSON.stringify({ openChatUrl }),
+    });
+  },
+
+  async askHelp(question, source = 'application') {
+    if (!API_BASE_URL) {
+      return mockDelay({ answer: '신청 화면에서 필요한 정보를 입력하면 운영진 검토 후 매칭이 진행됩니다.' });
+    }
+    return request('/api/help/ask', {
+      method: 'POST',
+      body: JSON.stringify({ question, source }),
+    });
+  },
+
   async createMatch(payload) {
     if (!API_BASE_URL) {
       return mockDelay({
@@ -119,6 +145,48 @@ export const api = {
     return request(`/api/matches/${matchId}`);
   },
 
+  async findMatchByInstagram(instagram, openChatUrl = '') {
+    if (!API_BASE_URL) {
+      return mockDelay({
+        id: `WF-${Date.now().toString().slice(-6)}`,
+        status: 'pending',
+        step: 0,
+        eta: '오늘 17:00',
+        contactType: 'instagram',
+        contact: instagram.replace(/^@/, '').toLowerCase(),
+        summary: {
+          timeSlots: ['저녁'],
+          groupSize: '1명',
+          contactType: 'instagram',
+        },
+      });
+    }
+    return request('/api/matches/lookup-by-instagram', {
+      method: 'POST',
+      body: JSON.stringify({ instagram, openChatUrl }),
+    });
+  },
+
+  async findMatchesByInstagram(instagram, openChatUrl = '') {
+    if (!API_BASE_URL) {
+      return mockDelay({
+        matches: [
+          {
+            id: `WF-${Date.now().toString().slice(-6)}`,
+            status: 'pending',
+            createdAt: '방금 전',
+            eventDate: '5월 6일',
+            summary: { timeSlots: ['저녁'], groupSize: '1명' },
+          },
+        ],
+      });
+    }
+    return request('/api/matches/lookup-by-instagram-list', {
+      method: 'POST',
+      body: JSON.stringify({ instagram, openChatUrl }),
+    });
+  },
+
   async getPosts() {
     if (!API_BASE_URL) return mockDelay(mock.posts);
     return request('/api/community/posts');
@@ -144,12 +212,23 @@ export const api = {
     if (!API_BASE_URL) {
       return mockDelay({
         id: `CU-${Date.now().toString().slice(-6)}`,
-        instagram: payload.instagram.replace(/^@/, '').toLowerCase(),
+        instagram: payload.instagram ? payload.instagram.replace(/^@/, '').toLowerCase() : '',
+        contactType: payload.contactType || (payload.openChatUrl ? 'openchat' : 'instagram'),
+        openChatUrl: payload.openChatUrl || '',
+        existing: false,
       });
     }
     return request('/api/community/users', {
       method: 'POST',
       body: JSON.stringify(payload),
+    });
+  },
+
+  async findCommunityUserByInstagram(instagram, openChatUrl = '') {
+    if (!API_BASE_URL) return mockDelay(null);
+    return request('/api/community/users/lookup-by-instagram', {
+      method: 'POST',
+      body: JSON.stringify({ instagram, openChatUrl }),
     });
   },
 
@@ -170,6 +249,31 @@ export const api = {
   async getPostMessages(postId) {
     if (!API_BASE_URL) return mockDelay([]);
     return request(`/api/community/posts/${postId}/messages`);
+  },
+
+  async getChatThreads(authorId) {
+    if (!API_BASE_URL) return mockDelay([]);
+    return request(`/api/community/chats?authorId=${encodeURIComponent(authorId)}`);
+  },
+
+  async getGroupChatMessages() {
+    if (!API_BASE_URL) return mockDelay([]);
+    return request('/api/community/group-chat/messages');
+  },
+
+  async createGroupChatMessage(payload) {
+    if (!API_BASE_URL) {
+      return mockDelay({
+        id: Date.now(),
+        authorId: payload.authorId || 'ANON',
+        body: payload.body,
+        createdAt: '방금 전',
+      });
+    }
+    return request('/api/community/group-chat/messages', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   },
 
   async createPostMessage(postId, payload) {
@@ -230,6 +334,67 @@ export const api = {
   async deleteAdminPost(postId) {
     return request(`/api/admin/community/posts/${postId}`, {
       method: 'DELETE',
+      headers: { 'x-admin-key': this.getAdminToken() },
+    });
+  },
+
+  async restoreAdminPost(postId) {
+    return request(`/api/admin/community/posts/${postId}/restore`, {
+      method: 'PATCH',
+      headers: { 'x-admin-key': this.getAdminToken() },
+    });
+  },
+
+  async getAdminPosts() {
+    return request('/api/admin/community/posts', {
+      headers: { 'x-admin-key': this.getAdminToken() },
+    });
+  },
+
+  async getAdminChats() {
+    return request('/api/admin/community/chats', {
+      headers: { 'x-admin-key': this.getAdminToken() },
+    });
+  },
+
+  async getAdminCommunityUsers() {
+    return request('/api/admin/community/users', {
+      headers: { 'x-admin-key': this.getAdminToken() },
+    });
+  },
+
+  async updateAdminCommunityUser(userId, payload) {
+    return request(`/api/admin/community/users/${userId}`, {
+      method: 'PATCH',
+      headers: { 'x-admin-key': this.getAdminToken() },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async deleteAdminGroupChatMessage(messageId) {
+    return request(`/api/admin/community/group-chat/messages/${messageId}`, {
+      method: 'DELETE',
+      headers: { 'x-admin-key': this.getAdminToken() },
+    });
+  },
+
+  async restoreAdminGroupChatMessage(messageId) {
+    return request(`/api/admin/community/group-chat/messages/${messageId}/restore`, {
+      method: 'PATCH',
+      headers: { 'x-admin-key': this.getAdminToken() },
+    });
+  },
+
+  async deleteAdminPostChatMessage(messageId) {
+    return request(`/api/admin/community/post-chat/messages/${messageId}`, {
+      method: 'DELETE',
+      headers: { 'x-admin-key': this.getAdminToken() },
+    });
+  },
+
+  async restoreAdminPostChatMessage(messageId) {
+    return request(`/api/admin/community/post-chat/messages/${messageId}/restore`, {
+      method: 'PATCH',
       headers: { 'x-admin-key': this.getAdminToken() },
     });
   },
