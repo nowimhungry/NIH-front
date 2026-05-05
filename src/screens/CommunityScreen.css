@@ -66,6 +66,10 @@
   background: var(--brand);
   color: #fff;
 }
+.post span[data-category="자유"] {
+  background: #ecfdf3;
+  color: #1f7a45;
+}
 .post h2 { margin: 0 0 8px; font-size: 16px; }
 .post p { margin: 0 0 12px; color: var(--text-2); line-height: 1.5; }
 .post small { color: var(--text-3); font-weight: 800; }
@@ -94,6 +98,30 @@
   color: var(--text-2);
   font-size: 14px;
   line-height: 1.6;
+}
+.community-join-field {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.community-join-field span {
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 900;
+}
+.community-join-field input {
+  width: 100%;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 14px;
+  outline: none;
+  font-size: 15px;
+}
+.community-join-field input:focus {
+  background: #fff;
+  border-color: var(--brand);
 }
 .write-gate-btns {
   display: grid;

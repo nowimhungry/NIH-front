@@ -31,6 +31,13 @@ const mock = {
       body: '처음엔 어색했는데 푸드트럭 돌고 공연 보니까 금방 친해졌어요.',
       createdAt: '방금 전',
     },
+    {
+      id: 2,
+      category: '자유',
+      title: '오늘 저녁 푸드트럭 추천 받아요',
+      body: '사람 덜 붐비는 메뉴 있으면 알려주세요.',
+      createdAt: '10분 전',
+    },
   ],
   profile: {
     name: '축제 메이트',
@@ -133,6 +140,19 @@ export const api = {
     });
   },
 
+  async createCommunityUser(payload) {
+    if (!API_BASE_URL) {
+      return mockDelay({
+        id: `CU-${Date.now().toString().slice(-6)}`,
+        instagram: payload.instagram.replace(/^@/, '').toLowerCase(),
+      });
+    }
+    return request('/api/community/users', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
   async deletePost(postId, authorId) {
     return request(`/api/community/posts/${postId}`, {
       method: 'DELETE',
@@ -143,6 +163,27 @@ export const api = {
   async updatePost(postId, payload) {
     return request(`/api/community/posts/${postId}`, {
       method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async getPostMessages(postId) {
+    if (!API_BASE_URL) return mockDelay([]);
+    return request(`/api/community/posts/${postId}/messages`);
+  },
+
+  async createPostMessage(postId, payload) {
+    if (!API_BASE_URL) {
+      return mockDelay({
+        id: Date.now(),
+        postId,
+        authorId: payload.authorId,
+        body: payload.body,
+        createdAt: '방금 전',
+      });
+    }
+    return request(`/api/community/posts/${postId}/messages`, {
+      method: 'POST',
       body: JSON.stringify(payload),
     });
   },

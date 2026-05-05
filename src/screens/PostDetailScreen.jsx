@@ -2,7 +2,20 @@ import { useEffect, useState } from 'react';
 import TopBar from '../components/TopBar';
 import './PostDetailScreen.css';
 
-function PostDetailScreen({ selectedPost, go, myMatchId, deletePost, updatePost, loading, t }) {
+function PostDetailScreen({
+  selectedPost,
+  go,
+  myMatchId,
+  communityUserId,
+  communityAuthorId,
+  deletePost,
+  updatePost,
+  loadPostMessages,
+  sendPostMessage,
+  postMessages,
+  loading,
+  t,
+}) {
   const post = selectedPost || {
     category: '커뮤니티',
     title: t('postNotFound'),
@@ -11,16 +24,25 @@ function PostDetailScreen({ selectedPost, go, myMatchId, deletePost, updatePost,
   };
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState({ title: post.title, body: post.body });
-  const canManage = post.authorId && post.authorId === myMatchId;
+  const [chatDraft, setChatDraft] = useState('');
+  const canManage = post.authorId && [myMatchId, communityUserId].filter(Boolean).includes(post.authorId);
 
   useEffect(() => {
     setEditing(false);
     setDraft({ title: post.title, body: post.body });
+    if (post.id) loadPostMessages(post.id);
   }, [post.id, post.title, post.body]);
 
   const save = async () => {
-    await updatePost(post.id, draft);
+    await updatePost(post.id, draft, post.authorId);
     setEditing(false);
+  };
+
+  const sendChat = async () => {
+    const body = chatDraft.trim();
+    if (!body) return;
+    await sendPostMessage(post.id, body);
+    setChatDraft('');
   };
 
   return (
@@ -51,12 +73,34 @@ function PostDetailScreen({ selectedPost, go, myMatchId, deletePost, updatePost,
               ) : (
                 <>
                   <button className="post-action post-action--ghost" disabled={loading} onClick={() => setEditing(true)}>{t('edit')}</button>
-                  <button className="post-action post-action--danger" disabled={loading} onClick={() => deletePost(post.id)}>{loading ? t('deleting') : t('delete')}</button>
+                  <button className="post-action post-action--danger" disabled={loading} onClick={() => deletePost(post.id, post.authorId)}>{loading ? t('deleting') : t('delete')}</button>
                 </>
               )}
             </div>
           )}
         </article>
+        <section className="post-chat">
+          <div className="post-chat__head">
+            <h2>{t('chat')}</h2>
+            <span>{postMessages.length}</span>
+          </div>
+          <div className="post-chat__list">
+            {postMessages.length ? postMessages.map((message) => (
+              <article className="chat-message" key={message.id} data-mine={[myMatchId, communityUserId].filter(Boolean).includes(message.authorId) || undefined}>
+                <p>{message.body}</p>
+                <small>{message.authorId} · {message.createdAt}</small>
+              </article>
+            )) : <p className="chat-empty">{t('chatEmpty')}</p>}
+          </div>
+          {communityAuthorId ? (
+            <div className="chat-form">
+              <input value={chatDraft} onChange={(e) => setChatDraft(e.target.value)} placeholder={t('chatPlaceholder')} onKeyDown={(e) => { if (e.key === 'Enter') sendChat(); }} />
+              <button disabled={!chatDraft.trim() || loading} onClick={sendChat}>{t('send')}</button>
+            </div>
+          ) : (
+            <p className="chat-login-note">{t('chatLoginRequired')}</p>
+          )}
+        </section>
       </div>
     </>
   );

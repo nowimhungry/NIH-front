@@ -16,6 +16,8 @@ import AdminScreen from './screens/AdminScreen';
 const isAdminLocation = () =>
   window.location.pathname === '/admin' || window.location.hash === '#admin';
 
+const COMMUNITY_USER_KEY = 'wf_community_user_id';
+
 function App() {
   const [adminRoute, setAdminRoute] = useState(() => isAdminLocation());
   const [route, setRoute] = useState('home');
@@ -28,6 +30,8 @@ function App() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [myMatchId, setMyMatchId] = useState(() => localStorage.getItem('wf_match_id') || '');
+  const [communityUserId, setCommunityUserId] = useState(() => localStorage.getItem(COMMUNITY_USER_KEY) || '');
+  const [postMessages, setPostMessages] = useState([]);
   const [locale, setLocale] = useState(() => getLocale());
   const t = useMemo(() => createT(locale), [locale]);
 
@@ -43,6 +47,12 @@ function App() {
     if (id) localStorage.setItem('wf_match_id', id);
     else localStorage.removeItem('wf_match_id');
     setMyMatchId(id);
+  };
+
+  const saveCommunityUserId = (id) => {
+    if (id) localStorage.setItem(COMMUNITY_USER_KEY, id);
+    else localStorage.removeItem(COMMUNITY_USER_KEY);
+    setCommunityUserId(id);
   };
 
   useEffect(() => {
@@ -84,7 +94,26 @@ function App() {
 
   const openPost = (post) => {
     setSelectedPost(post);
+    setPostMessages([]);
     go('postDetail');
+  };
+
+  const communityAuthorId = myMatchId || communityUserId;
+
+  const registerCommunityUser = async (instagram) => {
+    setLoading(true);
+    setError('');
+    try {
+      const user = await api.createCommunityUser({ instagram });
+      saveCommunityUserId(user.id);
+      setToast(t('communityUserCreatedToast').replace('{id}', user.id));
+      return user;
+    } catch (err) {
+      setError(err.message || t('communityUserCreateFailed'));
+      return null;
+    } finally {
+      setLoading(false);
+    }
   };
 
   const submitMatch = async () => {
@@ -162,10 +191,11 @@ function App() {
   };
 
   const submitPost = async (payload) => {
+    if (!communityAuthorId) return;
     setLoading(true);
     setError('');
     try {
-      const created = await api.createPost({ ...payload, authorId: myMatchId });
+      const created = await api.createPost({ ...payload, authorId: communityAuthorId });
       setPosts((prev) => [created, ...prev]);
       setToast(t('postCreatedToast'));
       go('community');
@@ -176,12 +206,13 @@ function App() {
     }
   };
 
-  const deletePost = async (postId) => {
-    if (!myMatchId) return;
+  const deletePost = async (postId, authorIdOverride) => {
+    const authorId = authorIdOverride || communityAuthorId;
+    if (!authorId) return;
     setLoading(true);
     setError('');
     try {
-      await api.deletePost(postId, myMatchId);
+      await api.deletePost(postId, authorId);
       setPosts((prev) => prev.filter((post) => post.id !== postId));
       setSelectedPost(null);
       setToast(t('postDeletedToast'));
@@ -193,17 +224,42 @@ function App() {
     }
   };
 
-  const updatePost = async (postId, payload) => {
-    if (!myMatchId) return;
+  const updatePost = async (postId, payload, authorIdOverride) => {
+    const authorId = authorIdOverride || communityAuthorId;
+    if (!authorId) return;
     setLoading(true);
     setError('');
     try {
-      const updated = await api.updatePost(postId, { ...payload, authorId: myMatchId });
+      const updated = await api.updatePost(postId, { ...payload, authorId });
       setPosts((prev) => prev.map((post) => (post.id === postId ? updated : post)));
       setSelectedPost(updated);
       setToast(t('postUpdatedToast'));
     } catch (err) {
       setError(err.message || t('postUpdateFailed'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadPostMessages = async (postId) => {
+    if (!postId) return;
+    try {
+      const messages = await api.getPostMessages(postId);
+      setPostMessages(messages);
+    } catch (err) {
+      setError(err.message || t('chatLoadFailed'));
+    }
+  };
+
+  const sendPostMessage = async (postId, body) => {
+    if (!communityAuthorId) return;
+    setLoading(true);
+    setError('');
+    try {
+      const created = await api.createPostMessage(postId, { authorId: communityAuthorId, body });
+      setPostMessages((prev) => [...prev, created]);
+    } catch (err) {
+      setError(err.message || t('chatSendFailed'));
     } finally {
       setLoading(false);
     }
@@ -223,8 +279,14 @@ function App() {
     submitPost,
     deletePost,
     updatePost,
+    loadPostMessages,
+    sendPostMessage,
     openPost,
     myMatchId,
+    communityUserId,
+    communityAuthorId,
+    registerCommunityUser,
+    postMessages,
     saveMatchId,
     setToast,
     locale,
