@@ -160,7 +160,7 @@
 | 파라미터 | 타입 | 설명 |
 |----------|------|------|
 | authorId | string | 신청번호로 필터링 (마이페이지 "내가 쓴 후기" 용도) |
-| category | string | `"후기"` / `"모집"` / `"공지"` 로 필터링 |
+| category | string | `"후기"` / `"공지"` 로 필터링 |
 
 **Response `200`**
 ```json
@@ -171,8 +171,7 @@
     "title": "어제 공연 같이 본 팀 너무 좋았어요",
     "body": "처음엔 어색했는데 푸드트럭 돌고 공연 보니까 금방 친해졌어요.",
     "authorId": "WF-483920",
-    "createdAt": "방금 전",
-    "comments": 8
+    "createdAt": "방금 전"
   }
 ]
 ```
@@ -180,12 +179,11 @@
 | 필드 | 타입 | 설명 |
 |------|------|------|
 | id | number | 게시글 ID |
-| category | string | `"후기"` / `"모집"` / `"공지"` |
+| category | string | `"후기"` / `"공지"` |
 | title | string | 제목 |
 | body | string | 본문 |
 | authorId | string | 작성자 신청번호 |
 | createdAt | string | 작성 시각 표시 문자열 |
-| comments | number | 댓글 수 |
 
 ---
 
@@ -204,7 +202,7 @@
 
 | 필드 | 타입 | 필수 | 설명 |
 |------|------|------|------|
-| category | string | ✓ | `"후기"` / `"모집"` |
+| category | string |  | 현재 서버는 항상 `"후기"`로 저장 |
 | title | string | ✓ | 제목 |
 | body | string | ✓ | 본문 |
 | authorId | string | ✓ | 작성자 신청번호 |
@@ -217,65 +215,6 @@
   "title": "오늘 같이 간 팀 너무 좋았어요",
   "body": "공연도 보고 야시장도 같이 돌았는데 정말 즐거웠습니다!",
   "authorId": "WF-483920",
-  "createdAt": "방금 전",
-  "comments": 0
-}
-```
-
----
-
-### GET /api/community/posts/:postId/comments
-특정 게시글의 댓글 목록을 반환합니다.
-
-**Path Parameter**
-
-| 파라미터 | 설명 |
-|----------|------|
-| postId | 게시글 ID |
-
-**Response `200`**
-```json
-[
-  {
-    "id": 1,
-    "name": "익명",
-    "body": "저도 관심 있어요. 시간대 맞으면 같이 가고 싶습니다.",
-    "createdAt": "5분 전"
-  }
-]
-```
-
-| 필드 | 타입 | 설명 |
-|------|------|------|
-| id | number | 댓글 ID |
-| name | string | 작성자 표시명 (현재 항상 `"익명"`) |
-| body | string | 댓글 내용 |
-| createdAt | string | 작성 시각 표시 문자열 |
-
----
-
-### POST /api/community/posts/:postId/comments
-댓글을 작성합니다.
-
-**Request Body**
-```json
-{
-  "body": "저도 가고 싶어요!",
-  "authorId": "WF-483920"
-}
-```
-
-| 필드 | 타입 | 필수 | 설명 |
-|------|------|------|------|
-| body | string | ✓ | 댓글 내용 |
-| authorId | string | ✓ | 작성자 신청번호 |
-
-**Response `201`**
-```json
-{
-  "id": 2,
-  "name": "익명",
-  "body": "저도 가고 싶어요!",
   "createdAt": "방금 전"
 }
 ```

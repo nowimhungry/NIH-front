@@ -1,36 +1,62 @@
+import { useEffect, useState } from 'react';
 import TopBar from '../components/TopBar';
-import Comment from '../components/Comment';
 import './PostDetailScreen.css';
 
-function PostDetailScreen({ selectedPost, go }) {
+function PostDetailScreen({ selectedPost, go, myMatchId, deletePost, updatePost, loading, t }) {
   const post = selectedPost || {
     category: '커뮤니티',
-    title: '게시글을 찾을 수 없습니다',
-    body: '목록에서 다시 게시글을 선택해주세요.',
+    title: t('postNotFound'),
+    body: t('postNotFoundBody'),
     createdAt: '-',
-    comments: 0,
+  };
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState({ title: post.title, body: post.body });
+  const canManage = post.authorId && post.authorId === myMatchId;
+
+  useEffect(() => {
+    setEditing(false);
+    setDraft({ title: post.title, body: post.body });
+  }, [post.id, post.title, post.body]);
+
+  const save = async () => {
+    await updatePost(post.id, draft);
+    setEditing(false);
   };
 
   return (
     <>
-      <TopBar title="게시글" onBack={() => go('community')} />
+      <TopBar title={t('postTitle')} onBack={() => go('community')} />
       <div className="wf-scroll post-detail">
         <article className="post-detail-card">
           <span data-category={post.category}>{post.category}</span>
-          <h1>{post.title}</h1>
-          <p className="post-meta">{post.createdAt} · 댓글 {post.comments}</p>
-          <div className="post-body">{post.body}</div>
+          {editing ? (
+            <>
+              <input className="wf-input post-edit-title" value={draft.title} onChange={(e) => setDraft((prev) => ({ ...prev, title: e.target.value }))} />
+              <textarea className="wf-input post-edit-body" value={draft.body} onChange={(e) => setDraft((prev) => ({ ...prev, body: e.target.value }))} rows={8} />
+            </>
+          ) : (
+            <>
+              <h1>{post.title}</h1>
+              <p className="post-meta">{post.createdAt}</p>
+              <div className="post-body">{post.body}</div>
+            </>
+          )}
+          {canManage && (
+            <div className="post-actions">
+              {editing ? (
+                <>
+                  <button className="post-action post-action--ghost" disabled={loading} onClick={() => { setEditing(false); setDraft({ title: post.title, body: post.body }); }}>{t('cancel')}</button>
+                  <button className="post-action" disabled={loading || !draft.title.trim() || !draft.body.trim()} onClick={save}>{loading ? t('saving') : t('save')}</button>
+                </>
+              ) : (
+                <>
+                  <button className="post-action post-action--ghost" disabled={loading} onClick={() => setEditing(true)}>{t('edit')}</button>
+                  <button className="post-action post-action--danger" disabled={loading} onClick={() => deletePost(post.id)}>{loading ? t('deleting') : t('delete')}</button>
+                </>
+              )}
+            </div>
+          )}
         </article>
-
-        <section className="comment-section">
-          <h2>댓글</h2>
-          <Comment name="익명" body="저도 관심 있어요. 시간대 맞으면 같이 가고 싶습니다." />
-          <Comment name="with Festival" body="매칭 신청 정보와 커뮤니티 모집 글은 별도로 운영됩니다." />
-          <div className="comment-input">
-            <input className="wf-input" placeholder="댓글을 입력하세요" />
-            <button>등록</button>
-          </div>
-        </section>
       </div>
     </>
   );

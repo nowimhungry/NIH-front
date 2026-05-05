@@ -1,16 +1,17 @@
 import TopBar from '../components/TopBar';
 import BottomNav from '../components/BottomNav';
 import StepCard from '../components/StepCard';
+import gemmaIcon from '../../public/gemma-icon.png';
 import './HomeScreen.css';
 
-function HomeScreen({ event, go }) {
+function HomeScreen({ event, go, t }) {
   return (
     <>
       <TopBar title="with Festival" />
       <div className="wf-scroll home">
         <div className="hero-badge">JBNU FESTIVAL · MAY 6-8</div>
-        <h1>축제 같이 갈 사람,<br /><span>바로 찾아드려요</span></h1>
-        <p className="hero-sub">전북대 축제, 혼자 가기 애매할 때<br />with Festi에서 같이 놀 사람을 찾아보세요.</p>
+        <h1>{t('homeHeroTitleA')}<br /><span>{t('homeHeroTitleB')}</span></h1>
+        <p className="hero-sub">{t('homeHeroSub').split('\n').map((line) => <span key={line}>{line}<br /></span>)}</p>
 
         <section className="event-card">
           <div>
@@ -19,20 +20,28 @@ function HomeScreen({ event, go }) {
           </div>
           <div>
             <b>{event?.waitingCount ?? 24}</b>
-            <span>지금 매칭 대기중</span>
+            <span>{t('waitingNow')}</span>
           </div>
         </section>
 
-        <h2 className="section-title">어떻게 진행되나요?</h2>
-        <StepCard no="01" title="간단 정보 입력" body="회원가입 없이 1분이면 끝" icon="✎" />
-        <StepCard no="02" title="AI + 운영자 매칭" body="성향·시간대 맞는 그룹 구성" icon="✣" />
-        <StepCard no="03" title="DM으로 안내" body="AI로 분석한 그룹을 매칭시켜드립니다" icon="□" />
+        <h2 className="section-title">{t('howItWorks')}</h2>
+        <StepCard no="01" title={t('simpleInfo')} body={t('simpleInfoBody')} icon="✎" />
+        <StepCard no="02" title={t('aiAdminMatching')} body={t('aiAdminMatchingBody')} icon="✣" />
+        <StepCard no="03" title={t('dmGuide')} body={t('dmGuideBody')} icon="□" />
+        <section className="gemma-note" aria-label={t('gemmaModelTitle')}>
+          <img src={gemmaIcon} alt="Google Gemma" />
+          <div>
+            <strong>{t('gemmaModelTitle')}</strong>
+            <small>{t('gemmaModelDesc')}</small>
+            <code>{t('gemmaModelName')}</code>
+          </div>
+        </section>
       </div>
       <div className="wf-cta">
-        <button className="wf-btn" onClick={() => go('intro')}>매칭 시작하기</button>
-        <button className="link-btn" onClick={() => go('community')}>커뮤니티 둘러보기 →</button>
+        <button className="wf-btn" onClick={() => go('intro')}>{t('startMatching')}</button>
+        <button className="link-btn" onClick={() => go('community')}>{t('browseCommunity')}</button>
       </div>
-      <BottomNav active="home" go={go} />
+      <BottomNav active="home" go={go} t={t} />
     </>
   );
 }

@@ -2,46 +2,158 @@ import { useState } from 'react';
 import TopBar from '../components/TopBar';
 import './CompleteScreen.css';
 
-function CompleteScreen({ match, go }) {
+function CompleteScreen({ match, form, go, t }) {
   const [copied, setCopied] = useState(false);
   const matchId = match?.id || 'WF-000000';
+  const saved = { ...form, ...match };
+  const detailRows = [
+    [t('ownGroupSize'), saved.groupSize || '-'],
+    [t('birthYear'), saved.birthYear || '-'],
+    [t('gender'), saved.gender || '-'],
+    [t('studentNo'), saved.studentNo || '-'],
+    [t('college'), saved.college || '-'],
+    [t('mbti'), saved.mbti || '-'],
+    [t('eventDate'), saved.eventDate || '-'],
+    [t('timeSlots'), saved.timeSlots?.join(', ') || '-'],
+    [Number(saved.groupSizeMin) === 1 ? t('selfIntroLabel') : t('teamIntroLabel'), saved.teamIntro || '-'],
+    [t('desiredGender'), saved.desiredGender || '-'],
+    [t('targetGroupSizeRange'), saved.targetGroupSize || '-'],
+    [t('language'), saved.language || '-'],
+    [t('targetNationality'), saved.nationality || '-'],
+    [t('targetMessageLabel'), saved.targetMessage || '-'],
+  ];
   const copyId = () => {
     navigator.clipboard.writeText(matchId).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     });
   };
+  const saveInfoImage = () => {
+    const canvas = document.createElement('canvas');
+    const width = 900;
+    const ctx = canvas.getContext('2d');
+    canvas.width = width;
+    ctx.font = '900 18px Arial, sans-serif';
+    const wrapText = (text, maxWidth, maxLines = 2) => {
+      const source = String(text || '-');
+      const chars = [...source];
+      const lines = [];
+      let line = '';
+      chars.forEach((char) => {
+        const next = `${line}${char}`;
+        if (ctx.measureText(next).width > maxWidth && line) {
+          lines.push(line);
+          line = char;
+        } else {
+          line = next;
+        }
+      });
+      if (line) lines.push(line);
+      if (lines.length > maxLines) {
+        const clipped = lines.slice(0, maxLines);
+        let last = clipped[maxLines - 1];
+        while (ctx.measureText(`${last}...`).width > maxWidth && last.length > 0) {
+          last = last.slice(0, -1);
+        }
+        clipped[maxLines - 1] = `${last}...`;
+        return clipped;
+      }
+      return lines;
+    };
+    const valueWidth = 510;
+    const preparedRows = detailRows.map(([label, value]) => {
+      const lines = wrapText(value, valueWidth, 2);
+      return { label, lines, height: Math.max(46, 26 + lines.length * 24) };
+    });
+    const rowsHeight = preparedRows.reduce((sum, row) => sum + row.height, 0);
+    const height = 290 + rowsHeight;
+    canvas.height = height;
+
+    ctx.fillStyle = '#f7f9ff';
+    ctx.fillRect(0, 0, width, height);
+
+    const cardX = 48;
+    const cardY = 44;
+    const cardW = width - 96;
+    const cardH = height - 88;
+    ctx.beginPath();
+    ctx.roundRect(cardX, cardY, cardW, cardH, 34);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.strokeStyle = '#dfe6ff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#162e93';
+    ctx.beginPath();
+    ctx.roundRect(78, 76, 160, 38, 19);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 19px Arial, sans-serif';
+    ctx.fillText('with Festi', 104, 101);
+
+    ctx.fillStyle = '#0e1116';
+    ctx.font = '900 32px Arial, sans-serif';
+    ctx.fillText(t('savedInfoTitle'), 78, 158);
+    ctx.fillStyle = '#162e93';
+    ctx.font = '900 48px Arial, sans-serif';
+    ctx.fillText(matchId, 78, 216);
+
+    let y = 284;
+    preparedRows.forEach(({ label, lines, height: rowHeight }) => {
+      ctx.fillStyle = '#f2f5fc';
+      ctx.beginPath();
+      ctx.roundRect(78, y - 30, cardW - 60, rowHeight - 8, 18);
+      ctx.fill();
+      ctx.fillStyle = '#5c6475';
+      ctx.font = '800 17px Arial, sans-serif';
+      ctx.fillText(label, 102, y - 6);
+      ctx.fillStyle = '#0e1116';
+      ctx.font = '900 18px Arial, sans-serif';
+      lines.forEach((line, index) => {
+        ctx.fillText(line, 310, y - 6 + index * 23);
+      });
+      y += rowHeight;
+    });
+
+    const link = document.createElement('a');
+    link.download = `${matchId}-with-festi.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  };
 
   return (
     <>
-      <TopBar title="신청 완료" onBack={() => go('home')} />
+      <TopBar title={t('completeTitle')} onBack={() => go('home')} />
       <div className="wf-scroll complete">
         <div className="check-circle">✓</div>
-        <h1>매칭 신청 완료!</h1>
-        <p>운영자가 신청 정보를 확인한 뒤,<br />축제 시작 전 안내를 드립니다.</p>
+        <h1>{t('completeHeading')}</h1>
+        <p>{t('completeDesc').split('\n').map((line) => <span key={line}>{line}<br /></span>)}</p>
         <section className="ticket-card">
-          <span>신청번호</span>
+          <span>{t('matchId')}</span>
           <div className="ticket-id-row">
             <strong>{matchId}</strong>
             <button type="button" className={`copy-btn${copied ? ' copy-btn--done' : ''}`} onClick={copyId}>
-              {copied ? '✓ 복사됨' : '복사'}
+              {copied ? t('copied') : t('copy')}
             </button>
           </div>
           <div className="ticket-notice">
-            <p>⚠ 마이페이지 및 커뮤니티 이용 시 신청번호가 필요합니다.⚠</p>
-            <p>매칭 진행은 신청번호를 기억하지 않아도 자동으로 진행됩니다.</p>
+            <p>{t('ticketNotice1')}</p>
+            <p>{t('ticketNotice2')}</p>
           </div>
+          <button type="button" className="save-image-btn" onClick={saveInfoImage}>{t('saveInfoImage')}</button>
         </section>
         <section className="schedule-card">
-          <b>안내 일정</b>
-          <p>축제 1일차 17시 · 1차 매칭 DM 발송</p>
-          <p>축제 2일차 17시 · 2일차 매칭 DM 발송</p>
-          <p>축제 3일차 17시 · 3일차 매칭 DM 발송</p>
+          <b>{t('scheduleTitle')}</b>
+          <p>{t('scheduleMorning')}</p>
+          <p>{t('schedule1')}</p>
+          <p>{t('schedule2')}</p>
+          <p>{t('schedule3')}</p>
         </section>
       </div>
       <div className="wf-cta">
-        <button className="wf-btn" onClick={() => go('status')}>매칭 상태 확인</button>
-        <button className="link-btn" onClick={() => go('home')}>홈으로</button>
+        <button className="wf-btn" onClick={() => go('status')}>{t('checkStatus')}</button>
+        <button className="link-btn" onClick={() => go('home')}>{t('goHome')}</button>
       </div>
     </>
   );

@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api } from './services/api';
 import { emptyForm } from './constants/matching';
+import { createT, getLocale, setLocaleStorage } from './i18n';
 import HomeScreen from './screens/HomeScreen';
 import IntroScreen from './screens/IntroScreen';
 import FormScreen from './screens/FormScreen';
@@ -10,8 +11,13 @@ import CommunityScreen from './screens/CommunityScreen';
 import PostDetailScreen from './screens/PostDetailScreen';
 import WriteScreen from './screens/WriteScreen';
 import MyScreen from './screens/MyScreen';
+import AdminScreen from './screens/AdminScreen';
+
+const isAdminLocation = () =>
+  window.location.pathname === '/admin' || window.location.hash === '#admin';
 
 function App() {
+  const [adminRoute, setAdminRoute] = useState(() => isAdminLocation());
   const [route, setRoute] = useState('home');
   const [event, setEvent] = useState(null);
   const [posts, setPosts] = useState([]);
@@ -22,6 +28,16 @@ function App() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [myMatchId, setMyMatchId] = useState(() => localStorage.getItem('wf_match_id') || '');
+  const [locale, setLocale] = useState(() => getLocale());
+  const t = useMemo(() => createT(locale), [locale]);
+
+  const toggleLocale = () => {
+    setLocale((prev) => {
+      const next = prev === 'ko' ? 'en' : 'ko';
+      setLocaleStorage(next);
+      return next;
+    });
+  };
 
   const saveMatchId = (id) => {
     if (id) localStorage.setItem('wf_match_id', id);
@@ -30,9 +46,30 @@ function App() {
   };
 
   useEffect(() => {
-    api.getEvent().then(setEvent).catch(() => setError('축제 정보를 불러오지 못했습니다.'));
-    api.getPosts().then(setPosts).catch(() => {});
+    const syncAdminRoute = () => setAdminRoute(isAdminLocation());
+    window.addEventListener('hashchange', syncAdminRoute);
+    window.addEventListener('popstate', syncAdminRoute);
+    return () => {
+      window.removeEventListener('hashchange', syncAdminRoute);
+      window.removeEventListener('popstate', syncAdminRoute);
+    };
   }, []);
+
+  useEffect(() => {
+    api.getEvent().then(setEvent).catch(() => setError(t('eventLoadFailed')));
+    api.getPosts().then(setPosts).catch(() => {});
+  }, [t]);
+
+  useEffect(() => {
+    if (!myMatchId) {
+      setMatch(null);
+      return;
+    }
+
+    api.getMatch(myMatchId)
+      .then(setMatch)
+      .catch(() => setError(t('matchLoadFailed')));
+  }, [myMatchId, t]);
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -51,8 +88,46 @@ function App() {
   };
 
   const submitMatch = async () => {
-    if (!form.birthYear || !form.gender || !form.studentNo || !form.college || !form.contact || !form.agree) {
-      setError('필수 정보를 모두 입력하고 개인정보 동의에 체크해주세요.');
+    const countOrderedValues = (value) => (value ? value.split(', ').filter(Boolean).length : 0);
+    const ownGroupCount = Number(form.groupSizeMin) || 0;
+    const requiredFields = [
+      ['contact', t('instagramId')],
+      ['groupSize', t('ownGroupSize')],
+      ['birthYear', t('birthYear')],
+      ['gender', t('gender')],
+      ['studentNo', t('studentNo')],
+      ['college', t('college')],
+      ['eventDate', t('eventDate')],
+      ['timeSlots', t('timeSlots')],
+      ['mbti', t('mbti')],
+      ['desiredGender', t('desiredGender')],
+    ];
+    const missingFields = requiredFields
+      .filter(([key]) => Array.isArray(form[key]) ? form[key].length === 0 : !form[key])
+      .map(([, label]) => label);
+    const countCheckedFields = [
+      ['birthYear', t('birthYear')],
+      ['gender', t('gender')],
+      ['studentNo', t('studentNo')],
+      ['college', t('college')],
+      ['mbti', t('mbti')],
+    ];
+    const countMismatchFields = ownGroupCount
+      ? countCheckedFields
+        .filter(([key]) => countOrderedValues(form[key]) !== ownGroupCount)
+        .map(([, label]) => label)
+      : [];
+
+    if (missingFields.length || !form.agree) {
+      const missingText = missingFields.length ? missingFields.join(', ') : '';
+      const agreeText = !form.agree ? t('privacyAgreeShort') : '';
+      setError(t('missingRequiredFields').replace('{fields}', [missingText, agreeText].filter(Boolean).join(', ')));
+      return;
+    }
+    if (countMismatchFields.length) {
+      setError(t('memberCountMismatchError')
+        .replace('{count}', String(ownGroupCount))
+        .replace('{fields}', countMismatchFields.join(', ')));
       return;
     }
 
@@ -62,24 +137,25 @@ function App() {
       const created = await api.createMatch(form);
       setMatch(created);
       saveMatchId(created.id);
-      setToast('매칭 신청이 완료되었습니다.');
+      setToast(t('matchSubmittedToast'));
       go('complete');
     } catch (err) {
-      setError(err.message || '매칭 신청에 실패했습니다.');
+      setError(err.message || t('matchSubmitFailed'));
     } finally {
       setLoading(false);
     }
   };
 
   const refreshMatch = async () => {
-    if (!match?.id) return;
+    const matchId = match?.id || myMatchId;
+    if (!matchId) return;
     setLoading(true);
     try {
-      const next = await api.getMatch(match.id);
+      const next = await api.getMatch(matchId);
       setMatch(next);
-      setToast('상태를 업데이트했습니다.');
+      setToast(t('statusUpdatedToast'));
     } catch (err) {
-      setError(err.message || '상태를 불러오지 못했습니다.');
+      setError(err.message || t('statusLoadFailed'));
     } finally {
       setLoading(false);
     }
@@ -91,10 +167,43 @@ function App() {
     try {
       const created = await api.createPost({ ...payload, authorId: myMatchId });
       setPosts((prev) => [created, ...prev]);
-      setToast('게시글이 등록되었습니다.');
+      setToast(t('postCreatedToast'));
       go('community');
     } catch (err) {
-      setError(err.message || '게시글 등록에 실패했습니다.');
+      setError(err.message || t('postCreateFailed'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const deletePost = async (postId) => {
+    if (!myMatchId) return;
+    setLoading(true);
+    setError('');
+    try {
+      await api.deletePost(postId, myMatchId);
+      setPosts((prev) => prev.filter((post) => post.id !== postId));
+      setSelectedPost(null);
+      setToast(t('postDeletedToast'));
+      go('community');
+    } catch (err) {
+      setError(err.message || t('postDeleteFailed'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const updatePost = async (postId, payload) => {
+    if (!myMatchId) return;
+    setLoading(true);
+    setError('');
+    try {
+      const updated = await api.updatePost(postId, { ...payload, authorId: myMatchId });
+      setPosts((prev) => prev.map((post) => (post.id === postId ? updated : post)));
+      setSelectedPost(updated);
+      setToast(t('postUpdatedToast'));
+    } catch (err) {
+      setError(err.message || t('postUpdateFailed'));
     } finally {
       setLoading(false);
     }
@@ -112,16 +221,30 @@ function App() {
     submitMatch,
     refreshMatch,
     submitPost,
+    deletePost,
+    updatePost,
     openPost,
     myMatchId,
     saveMatchId,
     setToast,
+    locale,
+    t,
   };
+
+  if (adminRoute) {
+    return (
+      <>
+        <AdminScreen setToast={setToast} locale={locale} t={t} toggleLocale={toggleLocale} />
+        {toast && <div className="wf-toast">{toast}</div>}
+      </>
+    );
+  }
 
   return (
     <div className="wf-web">
       <div className="wf-phone">
         <div className="wf-screen">
+          <button className="wf-lang-toggle" type="button" onClick={toggleLocale}>{t('langLabel')}</button>
           {error && <div className="wf-error">{error}</div>}
           {route === 'home' && <HomeScreen {...props} />}
           {route === 'intro' && <IntroScreen {...props} />}

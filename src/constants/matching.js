@@ -1,17 +1,26 @@
 const emptyForm = {
   birthYear: '',
   gender: '',
+  desiredGender: '상관없음',
   studentNo: '',
   college: '',
   genderMix: '',
   mbti: '',
+  teamIntro: '',
+  eventDate: '',
   timeSlots: [],
-  groupSize: '4명',
+  groupSizeMin: '',
+  groupSizeMax: '',
+  groupSize: '',
+  targetGroupSizeMin: 1,
+  targetGroupSizeMax: 10,
+  targetGroupSize: '1-10명',
   contactType: 'instagram',
   contact: '',
   language: '한국어',
   nationality: '한국',
   preference: '상관없음',
+  targetMessage: '',
   agree: false,
 };
 
@@ -22,6 +31,8 @@ const timeSlots = [
   ['저녁', '17-21시'],
   ['밤', '21시-'],
 ];
+const festivalDates = ['5월 6일', '5월 7일', '5월 8일'];
 const statusSteps = ['신청 완료', '매칭 중', '운영자 확인', 'DM 안내 예정', '매칭 완료'];
+const groupSizeNumbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
-export { emptyForm, colleges, timeSlots, statusSteps };
+export { emptyForm, colleges, festivalDates, groupSizeNumbers, timeSlots, statusSteps };

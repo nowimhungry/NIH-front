@@ -1,44 +1,46 @@
 import TopBar from '../components/TopBar';
 import { statusSteps } from '../constants/matching';
+import { tv } from '../i18n';
 import './StatusScreen.css';
 
-function StatusScreen({ match, form, refreshMatch, loading, go }) {
+function StatusScreen({ match, form, refreshMatch, loading, go, myMatchId, locale, t }) {
   const step = match?.step ?? 2;
+  const summary = match?.summary || form;
   return (
     <>
-      <TopBar title="매칭 진행 상황" onBack={() => go('home')} />
+      <TopBar title={t('statusTitle')} onBack={() => go('home')} />
       <div className="wf-scroll status">
         {!match ? (
           <div className="empty-card">
-            <h2>아직 신청 내역이 없어요</h2>
-            <p>매칭을 먼저 신청하면 진행 상황을 확인할 수 있습니다.</p>
-            <button className="wf-btn" onClick={() => go('form')}>매칭 신청하기</button>
+            <h2>{myMatchId ? t('loadingMatch') : t('noMatchYet')}</h2>
+            <p>{myMatchId ? t('tryAgainLater') : t('applyFirst')}</p>
+            {!myMatchId && <button className="wf-btn" onClick={() => go('form')}>{t('submitMatching')}</button>}
           </div>
         ) : (
           <>
             <section className="status-hero">
               <span className="pulse-dot" />
-              <h1>매칭 중</h1>
-              <p>예상 그룹 공개 · {match.eta || '오늘 17:00'}</p>
+              <h1>{tv(locale, match.status || 'matching')}</h1>
+              <p>{t('expectedGroup')} · {match.eta || t('today1700')}</p>
             </section>
             <div className="status-list">
               {statusSteps.map((item, index) => (
                 <div key={item} data-done={index < step}>
                   <span>{index + 1}</span>
-                  <p>{item}</p>
+                  <p>{tv(locale, item)}</p>
                 </div>
               ))}
             </div>
             <section className="summary-card">
-              <h2>신청 요약</h2>
-              <p>시간대: {form.timeSlots.join(', ') || '-'}</p>
-              <p>인원: {form.groupSize}</p>
-              <p>연락: {form.contactType}</p>
+              <h2>{t('summary')}</h2>
+              <p>{t('timeSlots')}: {(summary.timeSlots || []).map((item) => tv(locale, item)).join(', ') || '-'}</p>
+              <p>{t('groupSizeRange')}: {summary.groupSize || '-'}</p>
+              <p>{t('contact')}: {summary.contactType || '-'}</p>
             </section>
           </>
         )}
       </div>
-      {match && <div className="wf-cta"><button className="wf-btn" disabled={loading} onClick={refreshMatch}>{loading ? '확인 중...' : '상태 새로고침'}</button></div>}
+      {(match || myMatchId) && <div className="wf-cta"><button className="wf-btn" disabled={loading} onClick={refreshMatch}>{loading ? t('refreshing') : t('refreshStatus')}</button></div>}
     </>
   );
 }

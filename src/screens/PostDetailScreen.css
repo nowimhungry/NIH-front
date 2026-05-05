@@ -38,38 +38,34 @@
   line-height: 1.65;
   white-space: pre-wrap;
 }
-.comment-section {
-  margin-top: 16px;
-}
-.comment-section h2 {
-  margin: 0 0 10px;
-  font-size: 17px;
-}
-.comment {
-  padding: 14px 0;
-  border-bottom: 1px solid var(--border);
-}
-.comment b {
-  display: block;
-  margin-bottom: 6px;
-  font-size: 13px;
-}
-.comment p {
-  margin: 0;
-  color: var(--text-2);
-  font-size: 14px;
-  line-height: 1.5;
-}
-.comment-input {
+.post-actions {
   display: grid;
-  grid-template-columns: 1fr 64px;
-  gap: 8px;
-  margin-top: 14px;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 18px;
 }
-.comment-input button {
+.post-action {
   border: 0;
   border-radius: 12px;
+  padding: 13px 16px;
+  font-weight: 900;
   background: var(--brand);
   color: #fff;
+}
+.post-action--ghost {
+  background: var(--surface);
+  color: var(--text);
+}
+.post-action--danger {
+  background: #fff0ef;
+  color: var(--danger);
+}
+.post-edit-title {
+  margin-bottom: 12px;
+  font-size: 20px;
   font-weight: 900;
+}
+.post-edit-body {
+  min-height: 180px;
+  resize: vertical;
 }

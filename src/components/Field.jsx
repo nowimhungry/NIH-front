@@ -1,5 +1,13 @@
-function Field({ label, children }) {
-  return <label className="field"><span>{label}</span>{children}</label>;
+function Field({ label, note, children }) {
+  return (
+    <label className="field">
+      <span className="field-label">
+        <span>{label}</span>
+        {note}
+      </span>
+      {children}
+    </label>
+  );
 }
 
 export default Field;

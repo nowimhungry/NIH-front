@@ -1,7 +1,14 @@
 function ChipGroup({ value, set, items }) {
   return (
     <div className="chip-group">
-      {items.map((item) => <button type="button" key={item} data-on={value === item} onClick={() => set(item)}>{item}</button>)}
+      {items.map((item) => {
+        const option = typeof item === 'string' ? { value: item, label: item } : item;
+        return (
+          <button type="button" key={option.value} data-on={value === option.value} onClick={() => set(option.value)}>
+            {option.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

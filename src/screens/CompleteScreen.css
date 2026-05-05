@@ -1,12 +1,15 @@
 .complete {
   text-align: center;
-  display: grid;
-  align-content: center;
+  display: block;
+  align-content: unset;
+  padding-top: 14px;
+  padding-bottom: 112px;
+  scroll-padding-top: 14px;
 }
 .check-circle {
   width: 82px;
   height: 82px;
-  margin: 10px auto 22px;
+  margin: 4px auto 18px;
   border-radius: 28px;
   background: #e7eafa;
   color: #162e93;
@@ -14,6 +17,14 @@
   place-items: center;
   font-size: 42px;
   font-weight: 900;
+}
+.complete h1 {
+  margin: 0 0 10px;
+}
+.complete > p {
+  margin: 0;
+  color: var(--text-2);
+  line-height: 1.55;
 }
 .ticket-card,
 .schedule-card {
@@ -59,5 +70,19 @@
   line-height: 1.55;
 }
 .ticket-notice p + p { margin-top: 6px; }
+.save-image-btn {
+  width: 100%;
+  margin-top: 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--brand);
+  color: #fff;
+  padding: 13px 14px;
+  font-size: 14px;
+  font-weight: 900;
+}
 .schedule-card b { display: block; margin-bottom: 10px; }
 .schedule-card p { margin: 8px 0 0; }
+.schedule-card {
+  margin-bottom: 8px;
+}

@@ -1,4 +1,9 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
+const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL || '';
+const runtimeApiBaseUrl = typeof window === 'undefined'
+  ? ''
+  : `${window.location.protocol}//${window.location.hostname}:8080`;
+const API_BASE_URL = configuredApiBaseUrl || runtimeApiBaseUrl;
+const ADMIN_TOKEN_KEY = 'wf_admin_token';
 
 const mockDelay = (value) => new Promise((resolve) => {
   window.setTimeout(() => resolve(value), 250);
@@ -18,7 +23,6 @@ const mock = {
       title: '매칭 결과는 축제 3시간 전부터 순차 안내됩니다',
       body: '연락 수단을 정확하게 입력했는지 다시 확인해주세요.',
       createdAt: '1시간 전',
-      comments: 0,
     },
     {
       id: 1,
@@ -26,15 +30,6 @@ const mock = {
       title: '어제 공연 같이 본 팀 너무 좋았어요',
       body: '처음엔 어색했는데 푸드트럭 돌고 공연 보니까 금방 친해졌어요.',
       createdAt: '방금 전',
-      comments: 8,
-    },
-    {
-      id: 2,
-      category: '모집',
-      title: '오늘 저녁 7시 중앙무대 같이 갈 사람?',
-      body: '공연 보고 야시장까지 같이 갈 분 구해요.',
-      createdAt: '12분 전',
-      comments: 3,
     },
   ],
   profile: {
@@ -53,11 +48,11 @@ const request = async (path, options = {}) => {
   }
 
   const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...options,
     headers: {
       'Content-Type': 'application/json',
       ...options.headers,
     },
-    ...options,
   });
 
   if (!response.ok) {
@@ -71,6 +66,14 @@ const request = async (path, options = {}) => {
 
 export const api = {
   isMock: !API_BASE_URL,
+
+  getAdminToken() {
+    return localStorage.getItem(ADMIN_TOKEN_KEY) || '';
+  },
+
+  clearAdminToken() {
+    localStorage.removeItem(ADMIN_TOKEN_KEY);
+  },
 
   async getEvent() {
     if (!API_BASE_URL) return mockDelay(mock.event);
@@ -122,7 +125,6 @@ export const api = {
         title: payload.title,
         body: payload.body,
         createdAt: '방금 전',
-        comments: 0,
       });
     }
     return request('/api/community/posts', {
@@ -131,28 +133,63 @@ export const api = {
     });
   },
 
-  async getComments(postId) {
-    if (!API_BASE_URL) {
-      return mockDelay([
-        { id: 1, name: '익명', body: '저도 관심 있어요. 시간대 맞으면 같이 가고 싶습니다.', createdAt: '5분 전' },
-        { id: 2, name: 'with Festival', body: '매칭 신청 정보와 커뮤니티 모집 글은 별도로 운영됩니다.', createdAt: '3분 전' },
-      ]);
-    }
-    return request(`/api/community/posts/${postId}/comments`);
+  async deletePost(postId, authorId) {
+    return request(`/api/community/posts/${postId}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ authorId }),
+    });
   },
 
-  async createComment(postId, payload) {
-    if (!API_BASE_URL) {
-      return mockDelay({
-        id: Date.now(),
-        name: '익명',
-        body: payload.body,
-        createdAt: '방금 전',
-      });
-    }
-    return request(`/api/community/posts/${postId}/comments`, {
+  async updatePost(postId, payload) {
+    return request(`/api/community/posts/${postId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async adminLogin(payload) {
+    const result = await request('/api/admin/login', {
       method: 'POST',
       body: JSON.stringify(payload),
+    });
+    localStorage.setItem(ADMIN_TOKEN_KEY, result.token);
+    return result;
+  },
+
+  async getAdminMatches() {
+    return request('/api/admin/matches', {
+      headers: { 'x-admin-key': this.getAdminToken() },
+    });
+  },
+
+  async updateAdminMatch(matchId, payload) {
+    return request(`/api/admin/matches/${matchId}`, {
+      method: 'PATCH',
+      headers: { 'x-admin-key': this.getAdminToken() },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async runLlmRecommendations(matchIds) {
+    return request('/api/admin/matches/llm-recommend', {
+      method: 'POST',
+      headers: { 'x-admin-key': this.getAdminToken() },
+      body: JSON.stringify({ matchIds }),
+    });
+  },
+
+  async clearLlmRecommendations(matchIds) {
+    return request('/api/admin/matches/llm-clear', {
+      method: 'POST',
+      headers: { 'x-admin-key': this.getAdminToken() },
+      body: JSON.stringify({ matchIds }),
+    });
+  },
+
+  async deleteAdminPost(postId) {
+    return request(`/api/admin/community/posts/${postId}`, {
+      method: 'DELETE',
+      headers: { 'x-admin-key': this.getAdminToken() },
     });
   },
 };

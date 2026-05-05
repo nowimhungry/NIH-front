@@ -4,7 +4,7 @@
 
 전북대학교 축제 동행 매칭 서비스 `with Festival`의 React + Vite 프론트엔드입니다.
 
-보내준 프로토타입의 모바일 앱 디자인을 바탕으로 만들었고, 백엔드가 없어도 목데이터로 화면을 확인할 수 있습니다. `.env`에 API 주소를 설정하면 실제 백엔드로 요청을 보냅니다.
+보내준 프로토타입의 모바일 앱 디자인을 바탕으로 만들었고, API 주소를 설정하면 실제 백엔드로 요청을 보냅니다.
 
 ## Tech Stack
 
@@ -50,7 +50,6 @@ API 호출은 `src/services/api.js`에 모여 있습니다.
 - `GET /api/matches/:id`
 - `GET /api/community/posts`
 - `POST /api/community/posts`
-- `GET /api/me`
 
 ## Scripts
 

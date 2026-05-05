@@ -1,9 +1,9 @@
-function BottomNav({ active, go }) {
+function BottomNav({ active, go, t }) {
   const items = [
-    ['home', '홈', '⌂'],
-    ['intro', '매칭', '✦'],
-    ['community', '커뮤니티', '◌'],
-    ['my', '마이', '◉'],
+    ['home', t('navHome'), '⌂'],
+    ['intro', t('navMatch'), '✦'],
+    ['community', t('navCommunity'), '◌'],
+    ['my', t('navMy'), '◉'],
   ];
   return (
     <nav className="wf-bottomnav">
