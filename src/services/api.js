@@ -4,6 +4,11 @@ const runtimeApiBaseUrl = typeof window === 'undefined'
   : `${window.location.protocol}//${window.location.hostname}:8080`;
 const API_BASE_URL = configuredApiBaseUrl || runtimeApiBaseUrl;
 const ADMIN_TOKEN_KEY = 'wf_admin_token';
+const legacyAdminToken = localStorage.getItem(ADMIN_TOKEN_KEY);
+if (legacyAdminToken && !sessionStorage.getItem(ADMIN_TOKEN_KEY)) {
+  sessionStorage.setItem(ADMIN_TOKEN_KEY, legacyAdminToken);
+}
+localStorage.removeItem(ADMIN_TOKEN_KEY);
 
 const mockDelay = (value) => new Promise((resolve) => {
   window.setTimeout(() => resolve(value), 250);
@@ -75,10 +80,11 @@ export const api = {
   isMock: !API_BASE_URL,
 
   getAdminToken() {
-    return localStorage.getItem(ADMIN_TOKEN_KEY) || '';
+    return sessionStorage.getItem(ADMIN_TOKEN_KEY) || '';
   },
 
   clearAdminToken() {
+    sessionStorage.removeItem(ADMIN_TOKEN_KEY);
     localStorage.removeItem(ADMIN_TOKEN_KEY);
   },
 
@@ -297,7 +303,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     });
-    localStorage.setItem(ADMIN_TOKEN_KEY, result.token);
+    sessionStorage.setItem(ADMIN_TOKEN_KEY, result.token);
     return result;
   },
 
