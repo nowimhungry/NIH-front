@@ -16,15 +16,20 @@ function MyScreen({
   saveMatchId,
   saveCommunityUserId,
   match,
+  matchHistory,
   posts,
   chatThreads,
   groupMessages,
   loading,
   loadChatThreads,
   loadGroupMessages,
+  openMatchDetail,
   findMatchesByInstagram,
   findCommunityUserByInstagram,
   go,
+  startNewMatch,
+  matchingClosed,
+  showMatchingClosedModal,
   t,
 }) {
   const [lookupInstagram, setLookupInstagram] = useState('');
@@ -43,11 +48,16 @@ function MyScreen({
   const displayMatch = match?.id === myMatchId ? match : null;
   const communityAuthorIds = useMemo(() => [myMatchId, communityUserId].filter(Boolean), [myMatchId, communityUserId]);
   const matchHistoryItems = useMemo(() => {
-    const items = lookupMatches.length ? lookupMatches : [displayMatch || (myMatchId ? { id: myMatchId, status: match?.status } : null)];
+    const items = lookupMatches.length
+      ? lookupMatches
+      : [
+        ...(matchHistory || []),
+        displayMatch || (myMatchId ? { id: myMatchId, status: match?.status } : null),
+      ];
     const unique = new Map();
     items.filter(Boolean).forEach((item) => unique.set(item.id, item));
     return [...unique.values()];
-  }, [displayMatch, lookupMatches, match?.status, myMatchId]);
+  }, [displayMatch, lookupMatches, match?.status, matchHistory, myMatchId]);
   const myPosts = useMemo(
     () => (posts || []).filter((post) => communityAuthorIds.includes(post.authorId)),
     [communityAuthorIds, posts],
@@ -236,18 +246,26 @@ function MyScreen({
             {matchHistoryItems.length ? (
               <div className="my-history-list">
                 {matchHistoryItems.map((item) => (
-                  <article className="my-history-row" key={item.id}>
+                  <button
+                    className="my-history-row my-history-row--button"
+                    key={item.id}
+                    type="button"
+                    onClick={() => openMatchDetail?.(item.id)}
+                  >
                     <b>{item.id}</b>
                     <span>{statusLabel[item.status] || item.status || '확인 중'}</span>
                     <small>
                       {item.eventDate || item.summary?.eventDate || '-'} · {(item.summary?.timeSlots || item.timeSlots || []).join(', ') || '-'}
                     </small>
-                  </article>
+                  </button>
                 ))}
               </div>
             ) : (
               <div className="my-empty-result">저장된 매칭내역이 없습니다.</div>
             )}
+            <button className={`wf-btn my-new-match-btn${matchingClosed ? ' wf-btn--closed' : ''}`} type="button" onClick={matchingClosed ? showMatchingClosedModal : (startNewMatch || (() => go('intro')))}>
+              {matchingClosed ? t('matchingClosedButton') : '새 매칭 신청하기'}
+            </button>
           </section>
         )}
 
@@ -293,7 +311,7 @@ function MyScreen({
           </section>
         )}
       </div>
-      <BottomNav active="my" go={go} t={t} />
+      <BottomNav active="my" go={go} matchingClosed={matchingClosed} showMatchingClosedModal={showMatchingClosedModal} t={t} />
 
       {lookupOpen && (
         <div className="my-modal">

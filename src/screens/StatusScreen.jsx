@@ -4,7 +4,7 @@ import { statusSteps } from '../constants/matching';
 import { tv } from '../i18n';
 import './StatusScreen.css';
 
-function StatusScreen({ match, form, refreshMatch, loading, go, myMatchId, locale, t }) {
+function StatusScreen({ match, form, refreshMatch, loading, go, myMatchId, matchingClosed, showMatchingClosedModal, locale, t }) {
   const step = match?.step ?? 2;
   const summary = match?.summary || form;
   return (
@@ -14,8 +14,12 @@ function StatusScreen({ match, form, refreshMatch, loading, go, myMatchId, local
         {!match ? (
           <div className="empty-card">
             <h2>{myMatchId ? t('loadingMatch') : t('noMatchYet')}</h2>
-            <p>{myMatchId ? t('tryAgainLater') : t('applyFirst')}</p>
-            {!myMatchId && <button className="wf-btn" onClick={() => go('form')}>{t('submitMatching')}</button>}
+            <p>{myMatchId ? t('tryAgainLater') : (matchingClosed ? t('matchingClosedNotice') : t('applyFirst'))}</p>
+            {!myMatchId && (
+              <button className={`wf-btn${matchingClosed ? ' wf-btn--closed' : ''}`} onClick={matchingClosed ? showMatchingClosedModal : (() => go('form'))}>
+                {matchingClosed ? t('matchingClosedButton') : t('submitMatching')}
+              </button>
+            )}
           </div>
         ) : (
           <>
@@ -42,7 +46,7 @@ function StatusScreen({ match, form, refreshMatch, loading, go, myMatchId, local
         )}
       </div>
       {(match || myMatchId) && <div className="wf-cta"><button className="wf-btn" disabled={loading} onClick={refreshMatch}>{loading ? t('refreshing') : t('refreshStatus')}</button></div>}
-      <BottomNav active="intro" go={go} t={t} />
+      <BottomNav active="intro" go={go} matchingClosed={matchingClosed} showMatchingClosedModal={showMatchingClosedModal} t={t} />
     </>
   );
 }

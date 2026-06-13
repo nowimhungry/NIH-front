@@ -19,7 +19,8 @@ const mock = {
     id: 1,
     title: '전북대학교 대동제 2026',
     period: '5월 6일 - 8일',
-    waitingCount: 24,
+    isApplicationClosed: true,
+    applicationStatus: 'closed',
   },
   posts: [
     {
@@ -331,6 +332,14 @@ export const api = {
 
   async clearLlmRecommendations(matchIds) {
     return request('/api/admin/matches/llm-clear', {
+      method: 'POST',
+      headers: { 'x-admin-key': this.getAdminToken() },
+      body: JSON.stringify({ matchIds }),
+    });
+  },
+
+  async completeManualTeam(matchIds) {
+    return request('/api/admin/matches/manual-complete', {
       method: 'POST',
       headers: { 'x-admin-key': this.getAdminToken() },
       body: JSON.stringify({ matchIds }),

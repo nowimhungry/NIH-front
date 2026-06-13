@@ -45,7 +45,7 @@ const toDistribution = (map, sort = 'count') => {
 };
 
 const buildAdminStats = (matches) => {
-  const statMatches = matches.filter((match) => !match.isMockData && ['pending', 'matching'].includes(match.status));
+  const statMatches = matches.filter((match) => !match.isMockData && match.status !== 'excluded');
   const currentYear = new Date().getFullYear();
   const genderMap = new Map();
   const ageMap = new Map();
@@ -101,48 +101,43 @@ const buildAdminStats = (matches) => {
 const buildMatchedTeams = (matches) => {
   const activeMatches = matches.filter((match) => match.status !== 'completed' && !match.isMockData);
   const byId = new Map(activeMatches.map((match) => [match.id, match]));
-  const graph = new Map(activeMatches.map((match) => [match.id, new Set()]));
+  const teams = [];
+  const seen = new Set();
 
   activeMatches.forEach((match) => {
     if (match.llm?.status !== 'completed') return;
-
-    (match.llm?.recommendedIds || []).forEach((id) => {
-      if (!byId.has(id)) return;
-      graph.get(match.id).add(id);
-      graph.get(id).add(match.id);
-    });
-  });
-
-  const visited = new Set();
-  const teams = [];
-
-  activeMatches.forEach((match) => {
-    if (visited.has(match.id)) return;
-
-    const stack = [match.id];
-    const memberIds = [];
-    visited.add(match.id);
-
-    while (stack.length) {
-      const id = stack.pop();
-      memberIds.push(id);
-      graph.get(id).forEach((nextId) => {
-        if (visited.has(nextId)) return;
-        visited.add(nextId);
-        stack.push(nextId);
-      });
-    }
-
-    if (memberIds.length > 1) teams.push(memberIds.map((id) => byId.get(id)));
+    const recommendedMembers = (match.llm?.recommendedIds || []).map((id) => byId.get(id)).filter(Boolean);
+    if (!recommendedMembers.length) return;
+    const team = [match, ...recommendedMembers];
+    const key = team.map((member) => member.id).sort().join('|');
+    if (seen.has(key)) return;
+    seen.add(key);
+    teams.push(team);
   });
 
   return teams;
+};
+
+const buildCompletedTeams = (matches) => {
+  const grouped = new Map();
+  matches
+    .filter((match) => match.status === 'completed' && match.matchedTeamId)
+    .forEach((match) => {
+      if (!grouped.has(match.matchedTeamId)) grouped.set(match.matchedTeamId, []);
+      grouped.get(match.matchedTeamId).push(match);
+    });
+  return [...grouped.entries()].map(([id, members]) => ({ id, members }));
 };
 
 const instagramHandle = (match) => {
   if (match.contactType !== 'instagram' || !match.contact) return '';
   return match.contact.startsWith('@') ? match.contact : `@${match.contact}`;
 };
+const numberedLines = (items) => items
+  .map((item, index) => `${index + 1}: ${item}`)
+  .join('\n');
+const numberedTeamLines = (members, getValue) => numberedLines(members.map((member) => getValue(member) || '(없음)'));
+const hasAnyOpenChat = (members) => members.some((member) => member.openChatUrl);
 const authorContactText = (author) => {
   if (!author?.contact) return '';
   return author.contactType === 'instagram' && !author.contact.startsWith('@') ? `@${author.contact}` : author.contact;
@@ -222,8 +217,9 @@ ${target.id}님, 축제 동행 매칭이 완료되었습니다.
 };
 
 const compact = (value) => value || '-';
-const AdminDetails = ({ rows }) => (
+const AdminDetails = ({ title, rows }) => (
   <div className="admin-detail-list">
+    {title && <strong className="admin-detail-list__title">{title}</strong>}
     {rows.map(([label, value]) => (
       <p key={label}><b>{label}</b><span>{compact(value)}</span></p>
     ))}
@@ -282,6 +278,7 @@ function AdminScreen({ setToast, t, toggleLocale }) {
     minAge: '',
     maxAge: '',
   });
+  const [statsFilter, setStatsFilter] = useState('all');
   const [communityUserFilter, setCommunityUserFilter] = useState('pending');
   const [adminUserFilter, setAdminUserFilter] = useState('active');
   const [postFilter, setPostFilter] = useState('active');
@@ -296,6 +293,23 @@ function AdminScreen({ setToast, t, toggleLocale }) {
   const [error, setError] = useState('');
   const statusLabels = adminStatusLabels;
 
+  const handleAdminError = (err, fallbackMessage) => {
+    const message = err?.message || fallbackMessage;
+    if (message.includes('admin authentication required')) {
+      api.clearAdminToken();
+      setToken('');
+      setMatches([]);
+      setPosts([]);
+      setChats({ groupMessages: [], postMessages: [] });
+      setCommunityUsers([]);
+      setSelectedIds([]);
+      setSelectedTeamKeys([]);
+      setError('관리자 세션이 만료되었습니다. 다시 로그인해주세요.');
+      return;
+    }
+    setError(message);
+  };
+
   const loadMatches = async () => {
     if (!api.getAdminToken()) return;
     setLoading(true);
@@ -303,7 +317,7 @@ function AdminScreen({ setToast, t, toggleLocale }) {
     try {
       setMatches(await api.getAdminMatches());
     } catch (err) {
-      setError(err.message || '관리자 데이터를 불러오지 못했습니다.');
+      handleAdminError(err, '관리자 데이터를 불러오지 못했습니다.');
     } finally {
       setLoading(false);
     }
@@ -312,7 +326,8 @@ function AdminScreen({ setToast, t, toggleLocale }) {
   const loadPosts = async () => {
     try {
       setPosts(api.getAdminToken() ? await api.getAdminPosts() : await api.getPosts());
-    } catch {
+    } catch (err) {
+      if (api.getAdminToken()) handleAdminError(err, '커뮤니티 글을 불러오지 못했습니다.');
       setPosts([]);
     }
   };
@@ -322,7 +337,7 @@ function AdminScreen({ setToast, t, toggleLocale }) {
     try {
       setChats(await api.getAdminChats());
     } catch (err) {
-      setError(err.message || '채팅 데이터를 불러오지 못했습니다.');
+      handleAdminError(err, '채팅 데이터를 불러오지 못했습니다.');
       setChats({ groupMessages: [], postMessages: [] });
     }
   };
@@ -332,7 +347,7 @@ function AdminScreen({ setToast, t, toggleLocale }) {
     try {
       setCommunityUsers(await api.getAdminCommunityUsers());
     } catch (err) {
-      setError(err.message || '커뮤니티 유저 데이터를 불러오지 못했습니다.');
+      handleAdminError(err, '커뮤니티 유저 데이터를 불러오지 못했습니다.');
       setCommunityUsers([]);
     }
   };
@@ -351,6 +366,7 @@ function AdminScreen({ setToast, t, toggleLocale }) {
     try {
       await api.adminLogin(login);
       setToken(api.getAdminToken());
+      setError('');
       setToast('관리자 로그인 완료');
     } catch (err) {
       setError(err.message || '로그인 실패');
@@ -471,7 +487,10 @@ function AdminScreen({ setToast, t, toggleLocale }) {
   ];
   const matchHasSelectedTime = (match) => (
     !matchDetailFilters.timeSlots.length
-      || matchDetailFilters.timeSlots.some((slot) => match.timeSlots?.includes(slot))
+      || (
+        match.timeSlots?.length
+        && match.timeSlots.every((slot) => matchDetailFilters.timeSlots.includes(slot))
+      )
   );
   const matchHasSelectedGender = (match) => {
     if (!matchDetailFilters.gender.length) return true;
@@ -533,10 +552,19 @@ function AdminScreen({ setToast, t, toggleLocale }) {
     return acc;
   }, {});
   const matchedTeams = buildMatchedTeams(visibleMatches);
-  const stats = useMemo(() => buildAdminStats(matches), [matches]);
-  const selectableMatches = visibleMatches.filter((match) => match.status === 'pending' && !match.isMockData);
-  const allSelectableSelected = selectableMatches.length > 0
+  const completedTeams = buildCompletedTeams(visibleMatches);
+  const allStats = useMemo(() => buildAdminStats(matches), [matches]);
+  const pendingStats = useMemo(() => buildAdminStats(matches.filter((match) => match.status === 'pending')), [matches]);
+  const stats = statsFilter === 'pending' ? pendingStats : allStats;
+  const canSelectForLlm = (match) => ['pending', 'matching'].includes(match.status) && !match.isMockData;
+  const selectableMatches = visibleMatches.filter(canSelectForLlm);
+  const allPendingMatches = matches.filter((match) => match.status === 'pending' && !match.isMockData);
+  const selectableIds = selectableMatches.map((match) => match.id);
+  const allPendingIds = allPendingMatches.map((match) => match.id);
+  const allFilteredSelected = selectableMatches.length > 0
     && selectableMatches.every((match) => selectedIds.includes(match.id));
+  const allPendingSelected = allPendingMatches.length > 0
+    && allPendingMatches.every((match) => selectedIds.includes(match.id));
 
   const toggleSelected = (matchId) => {
     setSelectedIds((prev) => (
@@ -545,11 +573,19 @@ function AdminScreen({ setToast, t, toggleLocale }) {
   };
 
   const toggleAllSelected = () => {
-    if (allSelectableSelected) {
-      setSelectedIds([]);
+    if (allFilteredSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !selectableIds.includes(id)));
       return;
     }
-    setSelectedIds(selectableMatches.map((match) => match.id));
+    setSelectedIds((prev) => [...new Set([...prev, ...selectableIds])]);
+  };
+
+  const toggleAllPendingSelected = () => {
+    if (allPendingSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !allPendingIds.includes(id)));
+      return;
+    }
+    setSelectedIds((prev) => [...new Set([...prev, ...allPendingIds])]);
   };
 
   const changeMatchFilter = (filter) => {
@@ -629,6 +665,31 @@ function AdminScreen({ setToast, t, toggleLocale }) {
     }
   };
 
+  const completeSelectedMatches = async () => {
+    const ids = selectedIds.filter((id) => {
+      const match = matches.find((item) => item.id === id);
+      return match && canSelectForLlm(match);
+    });
+    if (!ids.length) {
+      setError('매칭완료로 변경할 신청자를 먼저 체크해주세요.');
+      return;
+    }
+
+    setLoading(true);
+    setError('');
+    try {
+      const result = await api.completeManualTeam(ids);
+      setMatches(result.matches);
+      setSelectedIds((prev) => prev.filter((id) => !ids.includes(id)));
+      setSelectedTeamKeys([]);
+      setToast(`${ids.length}건을 한 팀으로 묶고 매칭완료로 변경했습니다.`);
+    } catch (err) {
+      setError(err.message || '팀 매칭완료 처리 실패');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const completeSelectedTeams = async () => {
     const ids = selectedTeamMemberIds();
     if (!ids.length) return;
@@ -636,10 +697,10 @@ function AdminScreen({ setToast, t, toggleLocale }) {
     setLoading(true);
     setError('');
     try {
-      const updatedMatches = await Promise.all(ids.map((id) => api.updateAdminMatch(id, { status: 'completed' })));
-      setMatches((prev) => prev.map((match) => updatedMatches.find((updated) => updated.id === match.id) || match));
+      const result = await api.completeManualTeam(ids);
+      setMatches(result.matches);
       setSelectedTeamKeys([]);
-      setToast(`${ids.length}명을 매칭 완료로 변경했습니다.`);
+      setToast(`${ids.length}명을 한 팀으로 묶고 매칭완료로 변경했습니다.`);
     } catch (err) {
       setError(err.message || '팀 상태 변경 실패');
     } finally {
@@ -800,17 +861,21 @@ function AdminScreen({ setToast, t, toggleLocale }) {
                   {team.map((member) => (
                     <div key={member.id}>
                       <strong>{member.college} · {member.gender}</strong>
-                      <span>{member.eventDate || '-'} · {member.timeSlots?.join(', ') || '-'} · 우리 {member.groupSize} / 선호 {member.targetGroupSize || '-'}</span>
+                      <span>{member.eventDate || '-'} · {member.timeSlots?.join(', ') || '-'} · 팀원 {member.groupSize} / 선호 {member.targetGroupSize || '-'} / 선호 성별 {member.desiredGender || '-'}</span>
                       <em>{member.teamIntro || member.targetMessage || '소개/메시지 없음'}</em>
                       <div className="admin-copy-row">
                         <button onClick={() => copyText(instagramHandle(member), '인스타그램 ID')} disabled={!instagramHandle(member)}>인스타 복사</button>
+                        <button onClick={() => copyText(member.openChatUrl, '오픈채팅 링크')} disabled={!member.openChatUrl}>오픈채팅 복사</button>
                         <button onClick={() => copyText(buildGuideMessage(team, member), '안내 메시지')}>메시지 복사</button>
                       </div>
                     </div>
                   ))}
                 </div>
-                <button className="admin-team-copy" onClick={() => copyText(team.map(instagramHandle).filter(Boolean).join('\n'), '팀 인스타그램 목록')}>
+                <button className="admin-team-copy" onClick={() => copyText(numberedTeamLines(team, instagramHandle), '팀 인스타그램 목록')}>
                   팀 인스타 전체 복사
+                </button>
+                <button className="admin-team-copy" disabled={!hasAnyOpenChat(team)} onClick={() => copyText(numberedTeamLines(team, (member) => member.openChatUrl), '팀 오픈채팅 링크 목록')}>
+                  팀 오픈채팅 전체 복사
                 </button>
               </article>
             ))}
@@ -821,16 +886,79 @@ function AdminScreen({ setToast, t, toggleLocale }) {
       </section>
       )}
 
+      {matchFilter === 'completed' && completedTeams.length > 0 && (
+      <section className="admin-teams">
+        <div className="admin-section-title">
+          <h2>팀 매칭 완료</h2>
+          <span>{completedTeams.length}팀</span>
+        </div>
+        <div className="admin-team-grid">
+          {completedTeams.map((team) => (
+            <article className="admin-team" key={team.id}>
+              <div className="admin-team__ids">
+                <b>{team.id}</b>
+                {team.members.map((member) => <b key={member.id}>{member.id}</b>)}
+              </div>
+              <div className="admin-team__members">
+                {team.members.map((member) => (
+                  <div key={member.id}>
+                    <strong>{member.college} · {member.gender}</strong>
+                    <span>{member.eventDate || '-'} · {member.timeSlots?.join(', ') || '-'} · 팀원 {member.groupSize} / 선호 {member.targetGroupSize || '-'} / 선호 성별 {member.desiredGender || '-'}</span>
+                    <em>{member.teamIntro || member.targetMessage || '소개/메시지 없음'}</em>
+                    <div className="admin-copy-row">
+                      <button onClick={() => copyText(instagramHandle(member), '인스타그램 ID')} disabled={!instagramHandle(member)}>인스타 복사</button>
+                      <button onClick={() => copyText(member.openChatUrl, '오픈채팅 링크')} disabled={!member.openChatUrl}>오픈채팅 복사</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <button className="admin-team-copy" onClick={() => copyText(numberedTeamLines(team.members, instagramHandle), '팀 인스타그램 목록')}>
+                팀 인스타 전체 복사
+              </button>
+              <button className="admin-team-copy" disabled={!hasAnyOpenChat(team.members)} onClick={() => copyText(numberedTeamLines(team.members, (member) => member.openChatUrl), '팀 오픈채팅 링크 목록')}>
+                팀 오픈채팅 전체 복사
+              </button>
+            </article>
+          ))}
+        </div>
+      </section>
+      )}
+
       <main className="admin-table-wrap">
+        <div className="admin-select-row">
+          <label>
+            <input
+              type="checkbox"
+              checked={allFilteredSelected}
+              disabled={!selectableMatches.length}
+              onChange={toggleAllSelected}
+            />
+            <span>필터 결과 전체 선택 ({selectableMatches.length})</span>
+          </label>
+          <button className="admin-select-row__complete" type="button" disabled={loading || !selectedIds.length} onClick={completeSelectedMatches}>
+            팀 매칭완료 ({selectedIds.length})
+          </button>
+          <label>
+            <input
+              type="checkbox"
+              checked={allPendingSelected}
+              disabled={!allPendingMatches.length}
+              onChange={toggleAllPendingSelected}
+            />
+            <span>대기 전체 선택 ({allPendingMatches.length})</span>
+          </label>
+          <button type="button" disabled={!selectedIds.length} onClick={() => setSelectedIds([])}>선택 해제</button>
+        </div>
         <table className="admin-table">
           <thead>
             <tr>
               <th>
                 <input
                   type="checkbox"
-                  checked={allSelectableSelected}
+                  checked={allFilteredSelected}
+                  disabled={!selectableMatches.length}
                   onChange={toggleAllSelected}
-                  aria-label="전체 선택"
+                  aria-label="필터 결과 전체 선택"
                 />
               </th>
               <th>{t('matchId')}</th>
@@ -849,7 +977,7 @@ function AdminScreen({ setToast, t, toggleLocale }) {
                   <input
                     type="checkbox"
                     checked={selectedIds.includes(match.id)}
-                    disabled={match.status !== 'pending' || match.isMockData}
+                    disabled={!canSelectForLlm(match)}
                     onChange={() => toggleSelected(match.id)}
                     aria-label={`${match.id} 선택`}
                   />
@@ -865,7 +993,7 @@ function AdminScreen({ setToast, t, toggleLocale }) {
                   </select>
                 </td>
                 <td>
-                  <AdminDetails rows={[
+                  <AdminDetails title="사용자 정보" rows={[
                     [t('ownGroupSize'), match.groupSize],
                     [t('birthYear'), match.birthYear],
                     [t('ownNationality'), match.ownNationality],
@@ -877,28 +1005,32 @@ function AdminScreen({ setToast, t, toggleLocale }) {
                   ]} />
                 </td>
                 <td>
-                  <AdminDetails rows={[
+                  <AdminDetails title="성향과 시간" rows={[
                     [t('eventDate'), match.eventDate],
                     [t('timeSlots'), match.timeSlots?.join(', ')],
+                    [t('language'), match.language],
                   ]} />
                 </td>
                 <td>
-                  <AdminDetails rows={[
+                  <AdminDetails title="상대팀" rows={[
                     [t('desiredGender'), match.desiredGender],
                     [t('targetGroupSizeRange'), match.targetGroupSize],
-                    [t('language'), match.language],
                     [t('targetNationality'), match.nationality],
                     [t('targetMessageLabel'), match.targetMessage],
                   ]} />
                 </td>
                 <td>
-                  {match.contactType}
+                  <b>{match.contactType}</b>
                   <span>{match.contact}</span>
+                  <span>오픈채팅: {match.openChatUrl || '-'}</span>
                   {match.contactType === 'instagram' && (
                     <button className="admin-inline-btn" onClick={() => copyText(instagramHandle(match), '인스타그램 ID')}>
-                      복사
+                      인스타 복사
                     </button>
                   )}
+                  <button className="admin-inline-btn" onClick={() => copyText(match.openChatUrl, '오픈채팅 링크')} disabled={!match.openChatUrl}>
+                    오픈채팅 복사
+                  </button>
                 </td>
                 <td>
                   <strong data-llm={match.llm?.status || 'pending'}>{match.llm?.status || 'pending'}</strong>
@@ -918,7 +1050,17 @@ function AdminScreen({ setToast, t, toggleLocale }) {
         <main className="admin-stats">
           <div className="admin-section-title">
             <h2>신청 통계</h2>
-            <span>한국나이 기준</span>
+            <span>{statsFilter === 'pending' ? '대기중' : '전체'} · 한국나이 기준</span>
+          </div>
+          <div className="admin-subtabs" aria-label="통계 범위">
+            {[
+              ['all', '전체', allStats.applicationCount],
+              ['pending', '대기중', pendingStats.applicationCount],
+            ].map(([id, label, count]) => (
+              <button key={id} type="button" data-on={statsFilter === id || undefined} onClick={() => setStatsFilter(id)}>
+                {label}<span>{count}</span>
+              </button>
+            ))}
           </div>
           <div className="admin-stat-summary">
             <StatSummaryCard label="활성 신청" value={`${stats.applicationCount}건`} />

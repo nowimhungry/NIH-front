@@ -3,7 +3,7 @@ import BottomNav from '../components/BottomNav';
 import GuideItem from '../components/GuideItem';
 import './IntroScreen.css';
 
-function IntroScreen({ go, t }) {
+function IntroScreen({ go, startMatchForm, matchingClosed, showMatchingClosedModal, t }) {
   return (
     <>
       <TopBar title={t('matchingGuide')} />
@@ -19,8 +19,13 @@ function IntroScreen({ go, t }) {
           <p>{t('faqA')}</p>
         </div>
       </div>
-      <div className="wf-cta"><button className="wf-btn" onClick={() => go('form')}>{t('startApply')}</button></div>
-      <BottomNav active="intro" go={go} t={t} />
+      <div className="wf-cta">
+        {matchingClosed && <p className="cta-notice">{t('matchingClosedNotice')}</p>}
+        <button className={`wf-btn${matchingClosed ? ' wf-btn--closed' : ''}`} onClick={matchingClosed ? showMatchingClosedModal : (startMatchForm || (() => go('form')))}>
+          {matchingClosed ? t('matchingClosedButton') : t('startApply')}
+        </button>
+      </div>
+      <BottomNav active="intro" go={go} matchingClosed={matchingClosed} showMatchingClosedModal={showMatchingClosedModal} t={t} />
     </>
   );
 }

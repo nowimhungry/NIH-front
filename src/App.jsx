@@ -11,12 +11,36 @@ import CommunityScreen from './screens/CommunityScreen';
 import PostDetailScreen from './screens/PostDetailScreen';
 import WriteScreen from './screens/WriteScreen';
 import MyScreen from './screens/MyScreen';
+import MatchDetailScreen from './screens/MatchDetailScreen';
 import AdminScreen from './screens/AdminScreen';
 
 const isAdminLocation = () =>
-  window.location.pathname === '/admin' || window.location.hash === '#admin';
+  window.location.pathname.replace(/\/$/, '').endsWith('/admin') || window.location.hash === '#admin';
 
 const COMMUNITY_USER_KEY = 'wf_community_user_id';
+const MATCH_ID_KEY = 'wf_match_id';
+const MATCH_IDS_KEY = 'wf_match_ids';
+const MATCHING_APPLICATION_CLOSED = true;
+
+const isMatchingApplicationClosed = () => MATCHING_APPLICATION_CLOSED;
+
+const readStoredMatchIds = () => {
+  const legacyId = localStorage.getItem(MATCH_ID_KEY) || '';
+  try {
+    const stored = JSON.parse(localStorage.getItem(MATCH_IDS_KEY) || '[]');
+    const ids = Array.isArray(stored) ? stored.filter((id) => typeof id === 'string' && id.trim()) : [];
+    return [...new Set([...ids, legacyId].filter(Boolean))];
+  } catch {
+    return legacyId ? [legacyId] : [];
+  }
+};
+
+const persistMatchIds = (ids) => {
+  const uniqueIds = [...new Set(ids.filter(Boolean))];
+  localStorage.setItem(MATCH_IDS_KEY, JSON.stringify(uniqueIds));
+  if (uniqueIds[0]) localStorage.setItem(MATCH_ID_KEY, uniqueIds[0]);
+  else localStorage.removeItem(MATCH_ID_KEY);
+};
 
 function App() {
   const [adminRoute, setAdminRoute] = useState(() => isAdminLocation());
@@ -25,12 +49,16 @@ function App() {
   const [posts, setPosts] = useState([]);
   const [form, setForm] = useState(emptyForm);
   const [match, setMatch] = useState(null);
+  const [matchHistoryIds, setMatchHistoryIds] = useState(() => readStoredMatchIds());
+  const [matchHistory, setMatchHistory] = useState([]);
+  const [selectedMatch, setSelectedMatch] = useState(null);
   const [selectedPost, setSelectedPost] = useState(null);
   const [toast, setToast] = useState('');
   const [error, setError] = useState('');
+  const [matchingClosedModalOpen, setMatchingClosedModalOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [moderationLoading, setModerationLoading] = useState(false);
-  const [myMatchId, setMyMatchId] = useState(() => localStorage.getItem('wf_match_id') || '');
+  const [myMatchId, setMyMatchId] = useState(() => readStoredMatchIds()[0] || '');
   const [communityUserId, setCommunityUserId] = useState(() => localStorage.getItem(COMMUNITY_USER_KEY) || '');
   const [postMessages, setPostMessages] = useState([]);
   const [chatThreads, setChatThreads] = useState([]);
@@ -48,9 +76,27 @@ function App() {
   };
 
   const saveMatchId = (id) => {
-    if (id) localStorage.setItem('wf_match_id', id);
-    else localStorage.removeItem('wf_match_id');
+    if (!id) {
+      persistMatchIds([]);
+      setMatchHistoryIds([]);
+      setMatchHistory([]);
+      setMyMatchId('');
+      setMatch(null);
+      return;
+    }
+    setMatchHistoryIds((prev) => {
+      const next = [id, ...prev.filter((item) => item !== id)];
+      persistMatchIds(next);
+      return next;
+    });
     setMyMatchId(id);
+  };
+
+  const saveMatchIds = (ids, primaryId = '') => {
+    const next = [...new Set([primaryId, ...ids].filter(Boolean))];
+    persistMatchIds(next);
+    setMatchHistoryIds(next);
+    if (primaryId) setMyMatchId(primaryId);
   };
 
   const saveCommunityUserId = (id) => {
@@ -86,6 +132,23 @@ function App() {
   }, [myMatchId, t]);
 
   useEffect(() => {
+    if (!matchHistoryIds.length) {
+      setMatchHistory([]);
+      return;
+    }
+
+    let cancelled = false;
+    Promise.all(matchHistoryIds.map((id) => api.getMatch(id).catch(() => null)))
+      .then((items) => {
+        if (cancelled) return;
+        const byId = new Map();
+        items.filter(Boolean).forEach((item) => byId.set(item.id, item));
+        setMatchHistory(matchHistoryIds.map((id) => byId.get(id) || { id }).filter(Boolean));
+      });
+    return () => { cancelled = true; };
+  }, [matchHistoryIds]);
+
+  useEffect(() => {
     if (!toast) return undefined;
     const timer = window.setTimeout(() => setToast(''), 1800);
     return () => window.clearTimeout(timer);
@@ -98,6 +161,11 @@ function App() {
   }, [error]);
 
   const dismissError = () => setError('');
+
+  const showMatchingClosedModal = () => {
+    setError('');
+    setMatchingClosedModalOpen(true);
+  };
 
   const startErrorSwipe = (event) => {
     errorTouchStartX.current = event.touches[0]?.clientX ?? null;
@@ -112,7 +180,33 @@ function App() {
 
   const go = (next) => {
     setError('');
+    if (next === 'intro' && isMatchingApplicationClosed(event)) {
+      showMatchingClosedModal();
+      return;
+    }
     setRoute(next);
+  };
+
+  const startNewMatch = () => {
+    if (isMatchingApplicationClosed(event)) {
+      showMatchingClosedModal();
+      return;
+    }
+    setForm(emptyForm);
+    setMatch(null);
+    setSelectedMatch(null);
+    go('intro');
+  };
+
+  const startMatchForm = () => {
+    if (isMatchingApplicationClosed(event)) {
+      showMatchingClosedModal();
+      return;
+    }
+    setForm(emptyForm);
+    setMatch(null);
+    setSelectedMatch(null);
+    go('form');
   };
 
   const openPost = (post) => {
@@ -175,7 +269,7 @@ function App() {
       setToast('아이디 확인 완료');
       return result;
     } catch (err) {
-      setError(err.message || '존재하는 오픈채팅 링크를 입력해주세요.');
+      setError(err.message || '올바른 오픈채팅 링크를 입력해주세요.');
       return null;
     } finally {
       setLoading(false);
@@ -183,6 +277,11 @@ function App() {
   };
 
   const submitMatch = async () => {
+    if (isMatchingApplicationClosed(event)) {
+      showMatchingClosedModal();
+      return;
+    }
+
     const countOrderedValues = (value) => (value ? value.split(', ').filter(Boolean).length : 0);
     const ownGroupCount = Number(form.groupSizeMin) || 0;
     const requiredFields = [
@@ -236,6 +335,7 @@ function App() {
       const created = await api.createMatch(form);
       setMatch(created);
       saveMatchId(created.id);
+      setMatchHistory((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
       setToast(t('matchSubmittedToast'));
       go('complete');
     } catch (err) {
@@ -282,10 +382,37 @@ function App() {
     setError('');
     try {
       const result = await api.findMatchesByInstagram(instagram, openChatUrl);
-      return result.matches || [];
+      const matches = result.matches || [];
+      if (matches.length) {
+        saveMatchIds(matches.map((item) => item.id), matches[0].id);
+        setMatch(matches[0]);
+        setMatchHistory((prev) => {
+          const byId = new Map(prev.map((item) => [item.id, item]));
+          matches.forEach((item) => byId.set(item.id, item));
+          return [...matches, ...prev.filter((item) => !matches.some((found) => found.id === item.id))]
+            .map((item) => byId.get(item.id) || item);
+        });
+      }
+      return matches;
     } catch (err) {
       setError(err.message || '해당 인스타그램으로 신청된 매칭을 찾지 못했습니다.');
       return [];
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const openMatchDetail = async (matchId) => {
+    if (!matchId) return;
+    setLoading(true);
+    setError('');
+    try {
+      const detail = await api.getMatch(matchId);
+      setSelectedMatch(detail);
+      setMatchHistory((prev) => [detail, ...prev.filter((item) => item.id !== detail.id)]);
+      go('matchDetail');
+    } catch (err) {
+      setError(err.message || t('statusLoadFailed'));
     } finally {
       setLoading(false);
     }
@@ -440,9 +567,14 @@ function App() {
     form,
     setForm,
     match,
+    matchHistory,
+    selectedMatch,
     loading,
     moderationLoading,
     go,
+    startNewMatch,
+    startMatchForm,
+    openMatchDetail,
     submitMatch,
     refreshMatch,
     submitPost,
@@ -470,6 +602,8 @@ function App() {
     groupMessages,
     saveMatchId,
     setToast,
+    showMatchingClosedModal,
+    matchingClosed: isMatchingApplicationClosed(event),
     locale,
     t,
   };
@@ -504,11 +638,23 @@ function App() {
           {route === 'form' && <FormScreen {...props} />}
           {route === 'complete' && <CompleteScreen {...props} />}
           {route === 'status' && <StatusScreen {...props} />}
+          {route === 'matchDetail' && <MatchDetailScreen {...props} />}
           {route === 'community' && <CommunityScreen {...props} />}
           {route === 'postDetail' && <PostDetailScreen {...props} />}
           {route === 'write' && <WriteScreen {...props} />}
           {route === 'my' && <MyScreen {...props} />}
           {toast && <div className="wf-toast">{toast}</div>}
+          {matchingClosedModalOpen && (
+            <div className="wf-modal" role="dialog" aria-modal="true" aria-labelledby="matching-closed-title">
+              <div className="wf-modal__panel">
+                <h2 id="matching-closed-title">{t('matchingClosedModalTitle')}</h2>
+                <p>{t('matchingClosedModalBody')}</p>
+                <button className="wf-btn" type="button" onClick={() => setMatchingClosedModalOpen(false)}>
+                  {t('matchingClosedModalConfirm')}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

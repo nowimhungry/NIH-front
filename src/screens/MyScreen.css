@@ -252,6 +252,14 @@
   background: #fff;
   padding: 11px 12px;
 }
+.my-history-row--button {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+.my-history-row--button:active {
+  transform: translateY(1px);
+}
 .my-history-row b {
   color: var(--brand);
   font-size: 13px;
@@ -340,4 +348,7 @@
   font-size: 13px;
   font-weight: 900;
   text-align: center;
+}
+.my-new-match-btn {
+  margin-top: 12px;
 }

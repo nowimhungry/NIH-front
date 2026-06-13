@@ -4,7 +4,7 @@ import BottomNav from '../components/BottomNav';
 import { tv } from '../i18n';
 import './CompleteScreen.css';
 
-function CompleteScreen({ match, form, go, locale, t }) {
+function CompleteScreen({ match, form, go, startNewMatch, matchingClosed, showMatchingClosedModal, locale, t }) {
   const [copied, setCopied] = useState(false);
   const matchId = match?.id || 'WF-000000';
   const saved = { ...form, ...match };
@@ -157,9 +157,10 @@ function CompleteScreen({ match, form, go, locale, t }) {
       </div>
       <div className="wf-cta">
         <button className="wf-btn" onClick={() => go('status')}>{t('checkStatus')}</button>
+        <button className="link-btn" onClick={startNewMatch || (() => go('intro'))}>새 신청하기</button>
         <button className="link-btn" onClick={() => go('home')}>{t('goHome')}</button>
       </div>
-      <BottomNav active="intro" go={go} t={t} />
+      <BottomNav active="intro" go={go} matchingClosed={matchingClosed} showMatchingClosedModal={showMatchingClosedModal} t={t} />
     </>
   );
 }

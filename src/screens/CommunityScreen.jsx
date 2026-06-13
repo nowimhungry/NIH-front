@@ -14,6 +14,8 @@ function CommunityScreen({
   sendGroupMessage,
   loading,
   moderationLoading,
+  matchingClosed,
+  showMatchingClosedModal,
   t,
 }) {
   const [activeView, setActiveView] = useState('board');
@@ -190,7 +192,7 @@ function CommunityScreen({
           </section>
         )}
       </div>
-      <BottomNav active="community" go={go} t={t} />
+      <BottomNav active="community" go={go} matchingClosed={matchingClosed} showMatchingClosedModal={showMatchingClosedModal} t={t} />
       {chatAuthOpen && !hasChatAuth && (
         <div className="write-gate-overlay">
           <div className="write-gate">

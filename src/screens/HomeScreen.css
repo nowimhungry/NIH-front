@@ -36,16 +36,10 @@
   padding: 16px;
   background: var(--brand);
   color: #fff;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
   margin-bottom: 28px;
 }
 .event-card strong { font-size: 12px; display: block; margin-bottom: 7px; }
 .event-card p { margin: 0; font-size: 12px; font-weight: 800; }
-.event-card div:last-child { text-align: right; }
-.event-card b { display: block; font-size: 28px; line-height: 1; }
-.event-card span { font-size: 10px; font-weight: 800; opacity: .85; }
 .section-title {
   margin: 0 0 14px;
   font-size: 16px;

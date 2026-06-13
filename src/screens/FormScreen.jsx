@@ -9,7 +9,7 @@ import { option, tv } from '../i18n';
 import { api } from '../services/api';
 import './FormScreen.css';
 
-function FormScreen({ form, setForm, submitMatch, loading, go, locale, t, verifyOpenChat }) {
+function FormScreen({ form, setForm, submitMatch, loading, go, matchingClosed, showMatchingClosedModal, locale, t, verifyOpenChat }) {
   const [step, setStep] = useState(0);
   const [collegeOpen, setCollegeOpen] = useState(false);
   const [birthYearDraft, setBirthYearDraft] = useState('');
@@ -415,8 +415,12 @@ function FormScreen({ form, setForm, submitMatch, loading, go, locale, t, verify
       </div>
       <div className="wf-cta two">
         <button className="wf-btn wf-btn--ghost" onClick={goBack}>{t('prev')}</button>
-        <button className="wf-btn" disabled={loading || (step === 0 && !isContactReady)} onClick={() => step === 3 ? submitMatch() : setStep(step + 1)}>
-          {step === 3 ? (loading ? t('submitting') : t('submitMatching')) : t('next')}
+        <button
+          className="wf-btn"
+          disabled={loading || (!matchingClosed && step === 0 && !isContactReady)}
+          onClick={() => (matchingClosed ? showMatchingClosedModal() : (step === 3 ? submitMatch() : setStep(step + 1)))}
+        >
+          {matchingClosed ? t('matchingClosedButton') : (step === 3 ? (loading ? t('submitting') : t('submitMatching')) : t('next'))}
         </button>
       </div>
       {helpOpen && (
@@ -450,7 +454,7 @@ function FormScreen({ form, setForm, submitMatch, loading, go, locale, t, verify
           </div>
         </div>
       )}
-      <BottomNav active="intro" go={go} t={t} />
+      <BottomNav active="intro" go={go} matchingClosed={matchingClosed} showMatchingClosedModal={showMatchingClosedModal} t={t} />
     </>
   );
 }
