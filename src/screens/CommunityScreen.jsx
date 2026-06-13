@@ -31,11 +31,16 @@ function CommunityScreen({
   const chatListRef = useRef(null);
   const hasChatAuth = communityAuthorId !== 'ANON';
 
-  const sortedPosts = [...posts].sort((a, b) => {
-    if (a.category === '공지' && b.category !== '공지') return -1;
-    if (a.category !== '공지' && b.category === '공지') return 1;
-    return 0;
-  });
+  const sortedPosts = [...posts]
+    .sort((a, b) => {
+      if (a.category === '공지' && b.category !== '공지') return -1;
+      if (a.category !== '공지' && b.category === '공지') return 1;
+      return 0;
+    })
+    .filter((post) => {
+      if (activeTab === '전체') return true;
+      return post.category === activeTab;
+    });
 
   const handleWrite = () => {
     if (!hasChatAuth) {

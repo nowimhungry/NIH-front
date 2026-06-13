@@ -14,6 +14,7 @@ function PostDetailScreen({
   t,
 }) {
   const post = selectedPost || {
+    id: null,
     category: '커뮤니티',
     title: t('postNotFound'),
     body: t('postNotFoundBody'),
@@ -31,6 +32,35 @@ function PostDetailScreen({
   const save = async () => {
     await updatePost(post.id, draft, post.authorId);
     setEditing(false);
+  };
+
+  const [comments, setComments] = useState([]);
+  const [commentBody, setCommentBody] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    if (!post.id) return;
+    api.getComments(post.id).then(setComments).catch(() => {});
+  }, [post.id]);
+
+  const handleSubmit = async () => {
+    if (!commentBody.trim() || submitting) return;
+    setSubmitting(true);
+    try {
+      const created = await api.createComment(post.id, { body: commentBody.trim(), authorId: myMatchId || '' });
+      setComments((prev) => [...prev, created]);
+      setCommentBody('');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSubmit();
+    }
   };
 
   return (
